@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071324" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="বাংলাদেশ ম্যাপ" />
+  <link rel="manifest" href='data:application/manifest+json,{"name":"বাংলাদেশের ৬৪ জেলার মানচিত্র","short_name":"বাংলাদেশ ম্যাপ","start_url":".","display":"standalone","background_color":"#071324","theme_color":"#071324"}' />
+  <title>বাংলাদেশের ৬৪ জেলার ইন্টারেক্টিভ মানচিত্র</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', system-ui, -apple-system, sans-serif;
+      background: #06101f;
+      color: #f1f5f9;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 30% 20%, #0d223d 0%, #071324 55%, #040b16 100%);
+    }
+    .glass-panel {
+      background: rgba(10, 22, 40, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-color: rgba(148, 163, 184, 0.18);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.35); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+    #bd-map-svg {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      display: block;
+    }
+    .district-path {
+      cursor: pointer;
+      stroke: rgba(5, 13, 26, 0.85);
+      stroke-width: 0.85px;
+      stroke-linejoin: round;
+      transition: fill-opacity 0.22s ease, stroke 0.22s ease, stroke-width 0.22s ease;
+    }
+    .district-path:hover {
+      fill-opacity: 1 !important;
+      stroke: #ffffff;
+      stroke-width: 1.5px;
+    }
+    .district-path.dimmed {
+      fill-opacity: 0.22 !important;
+      stroke-opacity: 0.4;
+    }
+    .district-path.active-glow {
+      fill-opacity: 1 !important;
+      stroke: #fef08a !important;
+      stroke-width: 2.4px !important;
+      filter: url(#neon-glow) brightness(1.3);
+      animation: districtPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes districtPulse {
+      0%, 100% { filter: url(#neon-glow) brightness(1.25); }
+      50% { filter: url(#neon-glow-strong) brightness(1.46); }
+    }
+    .district-label {
+      pointer-events: none;
+      user-select: none;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+      font-weight: 500;
+      fill: rgba(248, 250, 252, 0.94);
+      text-anchor: middle;
+      dominant-baseline: central;
+      paint-order: stroke;
+      stroke: rgba(4, 10, 22, 0.82);
+      stroke-width: 1.7px;
+      stroke-linejoin: round;
+    }
+    .district-label.label-active {
+      fill: #fef08a;
+      font-weight: 700;
+      stroke: rgba(0, 0, 0, 0.95);
+      stroke-width: 2.5px;
+    }
+    .district-label.label-dimmed {
+      opacity: 0.28;
+    }
+    .neighbor-country {
+      fill: #101d30;
+      stroke: rgba(148, 163, 184, 0.24);
+      stroke-width: 0.8px;
+      stroke-dasharray: 3.5 3;
+      pointer-events: none;
+    }
+    .neighbor-label {
+      pointer-events: none;
+      user-select: none;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+      font-weight: 500;
+      fill: rgba(148, 163, 184, 0.52);
+      letter-spacing: 0.08em;
+      text-anchor: middle;
+      paint-order: stroke;
+      stroke: rgba(6, 15, 29, 0.8);
+      stroke-width: 2px;
+    }
+    .sea-label {
+      pointer-events: none;
+      user-select: none;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+      font-weight: 500;
+      font-style: italic;
+      fill: rgba(56, 189, 248, 0.55);
+      letter-spacing: 0.12em;
+      text-anchor: middle;
+    }
+    .upazila-pulse-ring {
+      fill: none;
+      stroke: #f43f5e;
+      stroke-width: 2px;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: upazilaBeacon 1.25s ease-out infinite;
+    }
+    @keyframes upazilaBeacon {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+    .upazila-pin-label {
+      pointer-events: none;
+      user-select: none;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+      font-weight: 700;
+      fill: #fef08a;
+      text-anchor: middle;
+      paint-order: stroke;
+      stroke: rgba(2, 6, 23, 0.95);
+      stroke-width: 2.8px;
+      stroke-linejoin: round;
+    }
+    .editable-active {
+      outline: 1.5px dashed rgba(52, 211, 153, 0.85);
+      outline-offset: 4px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.08);
+      cursor: text;
+    }
+    .editable-active:focus {
+      outline: 2px solid #34d399;
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .toast-pop {
+      animation: toastPop 0.22s ease-out forwards;
+    }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Mobile Bottom Drawer Behavior (< 1024px): Big clear map (~76% screen) + smooth non-crushing card */
+    @media (max-width: 1023px) {
+      #info-drawer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        border-top-left-radius: 22px;
+        border-top-right-radius: 22px;
+        border-top: 1px solid rgba(148, 163, 184, 0.26);
+        box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.65);
+        transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #info-drawer.drawer-peek {
+        max-height: 152px;
+      }
+      #info-drawer.drawer-peek #drawer-body {
+        display: none;
+      }
+      #info-drawer.drawer-expanded {
+        max-height: 76dvh;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
+  <!-- Ultra-Clean, Space-Saving Header (Desktop: Full Title + Search | Mobile: Compact 2-Row App Bar) -->
+  <header class="glass-panel border-b border-slate-700/50 z-30 shrink-0">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 lg:py-2.5 flex items-center justify-between gap-2.5">
+      <!-- Logo (Secret 5-Tap Owner Trigger) + Desktop Title -->
+      <div class="flex items-center gap-2.5 min-w-0 shrink-0">
+        <div id="owner-secret-trigger" class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg border border-emerald-400/35 cursor-pointer select-none shrink-0" title="বাংলাদেশের ৬৪ জেলার মানচিত্র">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+            <line x1="8" y1="2" x2="8" y2="18"></line>
+            <line x1="16" y1="6" x2="16" y2="22"></line>
+          </svg>
+        </div>
+        <div class="hidden lg:block min-w-0">
+          <h1 class="text-lg font-bold tracking-tight text-white leading-tight">বাংলাদেশের ৬৪ জেলার ইন্টারেক্টিভ মানচিত্র</h1>
+          <p class="text-xs text-slate-300">👆 বিস্তারিত জানতে যেকোনো জেলার ওপর ক্লিক করুন বা সার্চ করুন</p>
+        </div>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative flex-1 lg:max-w-md min-w-0">
+        <svg class="w-4 h-4 text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="district-search"
+          type="text"
+          autocomplete="off"
+          placeholder="জেলা খুঁজুন (যেমন: সিলেট, ঢাকা, বগুড়া)..."
+          class="w-full pl-9 pr-14 py-2 rounded-xl bg-slate-900/95 border border-slate-600/70 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
+        />
+        <button id="clear-search-btn" type="button" class="hidden absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">✕</button>
+        <button id="search-submit-btn" type="button" class="absolute right-1 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+          খুঁজুন
+        </button>
+        <div id="search-suggestions" class="hidden absolute left-0 right-0 mt-1.5 max-h-60 overflow-y-auto custom-scroll rounded-xl glass-panel border border-slate-600/70 shadow-2xl z-50 divide-y divide-slate-800"></div>
+      </div>
+
+      <!-- Compact Action Icons (Install App / Share / Feedback) -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="install-guide-btn" type="button" class="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-semibold transition flex items-center gap-1" title="ফোনে অ্যাপ হিসেবে রাখুন">
+          <span>📲</span>
+          <span class="hidden sm:inline">অ্যাপ</span>
+        </button>
+        <button id="share-app-btn" type="button" class="px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-semibold transition" title="বন্ধুদের শেয়ার করুন">
+          শেয়ার
+        </button>
+        <button id="feedback-open-btn" type="button" class="px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-semibold transition" title="পরামর্শ দিন">
+          পরামর্শ
+        </button>
+      </div>
+    </div>
+
+    <!-- Single-Line Swipeable Division Color Filter Strip -->
+    <div id="division-filters" class="max-w-7xl mx-auto px-3 sm:px-5 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+  </header>
+
+  <!-- Main Workspace: Full-Height Calm Focus on Bangladesh Map -->
+  <main class="flex-1 min-h-0 w-full max-w-7xl mx-auto lg:px-5 lg:py-3.5 lg:grid lg:grid-cols-12 lg:gap-4 flex flex-col relative overflow-hidden">
+    <!-- MAP STAGE (Takes ~78% of mobile screen & 8/12 columns on desktop) -->
+    <section class="relative flex-1 lg:col-span-7 xl:col-span-8 lg:rounded-2xl lg:border lg:border-slate-700/60 overflow-hidden shadow-2xl" style="background: radial-gradient(circle at 50% 82%, #0a243e 0%, #07162a 58%, #050d1a 100%);">
+      <!-- Clean Right-Side Vertical Floating Controls (Zero Overlap on Any Screen Width!) -->
+      <div class="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+        <div class="flex flex-col rounded-xl overflow-hidden bg-slate-950/90 border border-slate-700/80 shadow-lg">
+          <button id="zoom-in-btn" type="button" class="w-9 h-9 text-base font-bold text-white hover:bg-slate-800 active:bg-slate-700 transition" title="জুম ইন">+</button>
+          <button id="zoom-out-btn" type="button" class="w-9 h-9 text-base font-bold text-white border-y border-slate-700/80 hover:bg-slate-800 active:bg-slate-700 transition" title="জুম আউট">−</button>
+          <button id="zoom-reset-btn" type="button" class="w-9 h-8 text-[10px] font-semibold text-emerald-300 hover:bg-slate-800 active:bg-slate-700 transition" title="রিসেট">রিসেট</button>
+        </div>
+        <button id="toggle-labels-btn" type="button" class="w-9 h-8 rounded-xl bg-slate-950/90 hover:bg-slate-800 border border-slate-700/80 text-[10px] font-semibold text-slate-200 shadow-lg" title="জেলার নাম দেখান বা লুকান">
+          নাম ✓
+        </button>
+        <button id="clear-pin-floating-btn" type="button" class="hidden w-9 h-8 rounded-xl bg-rose-500/25 border border-rose-400/60 text-[10px] font-bold text-rose-200 shadow-lg" title="উপজেলা চিহ্ন মুছুন">
+          পিন ✕
+        </button>
+      </div>
+
+      <!-- Subtle First-Time Mobile Guide Pill (Floats cleanly at top-left without blocking controls) -->
+      <div id="mobile-guide-pill" class="lg:hidden absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-400/45 text-[11px] font-medium text-emerald-200 shadow-lg pointer-events-none">
+        👆 যেকোনো জেলায় ট্যাপ করুন
+      </div>
+
+      <!-- Hover Tooltip (Desktop) -->
+      <div id="map-tooltip" class="pointer-events-none hidden absolute z-30 px-3 py-1.5 rounded-lg bg-slate-950/95 border border-slate-600/80 shadow-xl text-xs"></div>
+
+      <!-- SVG Map Wrapper -->
+      <div id="map-wrapper" class="w-full h-full relative">
+        <div id="map-loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-300 p-6 text-center pb-28 lg:pb-0">
+          <div class="w-9 h-9 rounded-full border-4 border-emerald-500/30 border-t-emerald-400 animate-spin"></div>
+          <p class="text-xs sm:text-sm font-medium">বাংলাদেশের ৬৪ জেলার মানচিত্র লোড হচ্ছে...</p>
+        </div>
+        <div id="map-error" class="hidden absolute inset-0 flex-col items-center justify-center gap-3 text-center p-6 pb-28 lg:pb-0">
+          <p class="text-amber-300 font-semibold text-sm">মানচিত্রের ভৌগোলিক ডেটা লোড করা যায়নি</p>
+          <p class="text-xs text-slate-300 max-w-xs">ইন্টারনেট সংযোগ নিশ্চিত করে আবার চেষ্টা করুন, অথবা নিচের জেলা তালিকা থেকে তথ্য দেখুন।</p>
+          <button id="retry-map-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">আবার চেষ্টা করুন</button>
+        </div>
+        <svg id="bd-map-svg" class="hidden" role="img" aria-label="বাংলাদেশের ৬৪ জেলার ইন্টারেক্টিভ মানচিত্র"></svg>
+      </div>
+    </section>
+
+    <!-- INFO PANEL (Desktop: Smooth Side Column | Mobile: Clean Non-Crushing Expandable Drawer) -->
+    <aside id="info-drawer" class="drawer-peek glass-panel lg:static lg:col-span-5 xl:col-span-4 lg:rounded-2xl lg:border lg:border-slate-700/60 lg:flex lg:flex-col lg:max-h-full lg:overflow-hidden shadow-2xl">
+      <!-- Accent Bar -->
+      <div id="card-accent-bar" class="h-1 w-full bg-emerald-500 shrink-0"></div>
+
+      <!-- Always-Visible Card Header (Never Crushed!) -->
+      <div id="drawer-handle" class="px-4 pt-2 pb-2.5 lg:pt-4 lg:pb-3 shrink-0 border-b border-slate-800/80 cursor-pointer lg:cursor-default select-none">
+        <div class="lg:hidden w-10 h-1 rounded-full bg-slate-500/70 mx-auto mb-2"></div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="info-division-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ঢাকা বিভাগ</span>
+              <span id="info-upazila-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35">৫টি উপজেলা</span>
+            </div>
+            <h2 id="info-district-bn" class="text-xl lg:text-2xl font-bold text-white mt-1 leading-tight truncate">ঢাকা জেলা</h2>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="copy-info-btn" type="button" class="px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-xs font-semibold text-slate-200 transition">কপি</button>
+            <button id="drawer-toggle-btn" type="button" class="lg:hidden px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold shadow">
+              বিস্তারিত ▲
+            </button>
+          </div>
+        </div>
+
+        <!-- Always-visible 1-Line Selected Upazila Banner (Visible together with the single red pin on mobile & desktop!) -->
+        <div id="selected-upazila-banner" class="hidden mt-2 p-2.5 rounded-xl bg-rose-950/60 border border-rose-400/50">
+          <div class="flex items-center justify-between gap-2">
+            <span id="selected-upazila-title" class="text-xs font-bold text-rose-200 truncate"></span>
+            <button id="clear-upazila-btn" type="button" class="text-[11px] text-rose-200 px-1.5 py-0.5 rounded bg-rose-900/70 shrink-0">বন্ধ ✕</button>
+          </div>
+          <p id="selected-upazila-intro" class="text-xs text-rose-50 mt-1 leading-snug"></p>
+        </div>
+      </div>
+
+      <!-- Scrollable Details Body -->
+      <div id="drawer-body" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-3">
+        <!-- Two-Line Fame -->
+        <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-700/60">
+          <div class="text-xs font-semibold text-emerald-300 mb-1">★ কী কারণে বিখ্যাত</div>
+          <p id="info-famous" class="text-sm text-slate-100 leading-relaxed"></p>
+        </div>
+
+        <!-- One-Line Tourist Attractions -->
+        <div class="p-3.5 rounded-xl bg-sky-950/45 border border-sky-500/35">
+          <div class="text-xs font-semibold text-sky-300 mb-1">📍 দর্শনীয় স্থান (পর্যটক গাইডলাইন)</div>
+          <p id="info-attractions" class="text-sm text-sky-100 leading-relaxed"></p>
+        </div>
+
+        <!-- Upazila Chips (Single-Select Pin on Map) -->
+        <div class="p-3.5 rounded-xl bg-amber-950/35 border border-amber-500/35">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-semibold text-amber-300">⚠️ উপজেলাসমূহ (একটিতে ক্লিক করুন)</span>
+            <button id="focus-district-btn" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/40">জেলায় জুম</button>
+          </div>
+          <p class="text-[11px] text-amber-100/75 mb-2">
+            নির্দিষ্ট উপজেলায় ক্লিক করলে শুধু ওই উপজেলার লাল চিহ্ন মানচিত্রে দেখাবে ও এক লাইনে পরিচিতি উঠবে:
+          </p>
+          <div id="info-upazila-list" class="flex flex-wrap gap-1.5">
+            <span class="text-xs text-slate-400">উপজেলার তালিকা লোড হচ্ছে...</span>
+          </div>
+        </div>
+
+        <!-- Quick District Navigation -->
+        <div class="flex items-center gap-2">
+          <button id="prev-district-btn" type="button" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">← পূর্ববর্তী</button>
+          <button id="random-district-btn" type="button" class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-bold text-emerald-300 transition">অন্য জেলা</button>
+          <button id="next-district-btn" type="button" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">পরবর্তী →</button>
+        </div>
+
+        <!-- All 64 Districts Quick Directory -->
+        <div class="pt-2 border-t border-slate-800/90">
+          <div class="flex items-center justify-between mb-2">
+            <h3 id="directory-title" class="text-xs font-bold text-slate-200">সকল জেলা (৬৪টি)</h3>
+            <span id="directory-upazila-total" class="text-[11px] text-slate-400">মোট ৪৯৫টি উপজেলা</span>
+          </div>
+          <div id="district-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Simple One-Tap Chrome Add to Home Screen Modal (Zero Confusing File Downloads) -->
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-sm rounded-2xl p-5 border border-emerald-400/40 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-bold text-white">📲 হোম স্ক্রিনে রাখুন</h3>
+        <button id="install-close-btn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded-lg bg-slate-800">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed mb-3">
+        কোনো ফাইল ডাউনলোড বা কনভার্ট ছাড়াই সরাসরি ক্রোম ব্রাউজার থেকে এটি আপনার ফোনের হোম স্ক্রিনে অ্যাপের মতো রাখতে পারবেন:
+      </p>
+      <div class="text-xs text-slate-100 space-y-2 bg-slate-900/85 p-3.5 rounded-xl border border-slate-700/70">
+        <div>১. Chrome-এর ওপরের ডান কোণের <strong>⋮</strong> মেনুতে ট্যাপ করুন।</div>
+        <div>২. <strong>“Add to Home screen”</strong> চেপে <strong>Add</strong> করুন।</div>
+      </div>
+      <p class="text-[11px] text-emerald-300 mt-2.5">
+        ✨ একবার রাখলেই প্রতিবার এক ট্যাপে সম্পূর্ণ ফুল-স্ক্রিন আরামদায়ক ভিউতে খুলবে।
+      </p>
+      <div class="mt-4 flex items-center gap-2">
+        <button id="native-install-trigger-btn" type="button" class="hidden flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+          হোম স্ক্রিনে যুক্ত করুন
+        </button>
+        <button id="install-ok-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+          ঠিক আছে
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friend Feedback Modal -->
+  <div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-5 border border-slate-600/70 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-white">বন্ধুদের পরামর্শ ও মতামত</h3>
+        <button id="feedback-close-btn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded-lg bg-slate-800">✕</button>
+      </div>
+      <div class="space-y-2.5">
+        <input id="feedback-name" type="text" placeholder="আপনার নাম (যেমন: রাফি)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+        <input id="feedback-district" type="text" placeholder="কোন জেলা বা বিষয় নিয়ে পরামর্শ?" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+        <textarea id="feedback-text" rows="3" placeholder="এখানে আপনার পরামর্শ লিখুন..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"></textarea>
+      </div>
+      <div class="mt-4 flex items-center gap-2">
+        <button id="feedback-send-btn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">শেয়ার / কপি করুন</button>
+        <button id="feedback-whatsapp-btn" type="button" class="py-2.5 px-4 rounded-xl bg-green-600 text-white font-bold text-xs">WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner-Only Floating Admin Bar (100% Hidden for Normal Viewers) -->
+  <div id="owner-admin-bar" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-lg px-3.5 py-2.5 rounded-2xl bg-emerald-950/95 border border-emerald-400/70 shadow-2xl flex items-center justify-between gap-2">
+    <div class="min-w-0">
+      <div class="text-xs font-bold text-emerald-300 truncate">অ্যাডমিন এডিট মোড চালু</div>
+      <div class="text-[11px] text-emerald-100/80 truncate">টেক্সট এডিট করে বাইরে ক্লিক করলেই অটো-সেভ হবে</div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="export-static-btn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold text-xs shadow">ফাইল সেভ করুন</button>
+      <button id="exit-admin-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-semibold text-xs">লক</button>
+    </div>
+  </div>
+
+  <!-- Owner Secret PIN Unlock Modal -->
+  <div id="owner-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-xs rounded-2xl p-5 border border-emerald-500/40 shadow-2xl">
+      <h3 class="text-sm font-bold text-white mb-1">মালিকানা এডিট মোড আনলক</h3>
+      <p class="text-[11px] text-slate-300 mb-3">শুধুমাত্র আপনার ব্যক্তিগত পিন দিয়ে এডিট মোড চালু করুন।</p>
+      <input id="owner-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="পিন লিখুন (ডিফল্ট: 1971)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white text-center tracking-widest focus:outline-none focus:border-emerald-400" />
+      <p id="owner-pin-error" class="hidden text-[11px] text-rose-400 mt-1.5 text-center">ভুল পিন! আবার চেষ্টা করুন।</p>
+      <div class="mt-3.5 flex items-center gap-2">
+        <button id="owner-pin-cancel" type="button" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">বাতিল</button>
+        <button id="owner-pin-submit" type="button" class="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">আনলক</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-max max-w-[90vw]"></div>
+
+  <script>
+    const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    function toBnNum(num) {
+      return String(num).replace(/\d/g, d => BN_DIGITS[Number(d)]);
+    }
+
+    const DIVISIONS = {
+      dhaka:      { id: 'dhaka',      bn: 'ঢাকা',       en: 'Dhaka',      color: '#10b981', glow: '#34d399' },
+      chattogram: { id: 'chattogram', bn: 'চট্টগ্রাম',   en: 'Chattogram', color: '#f97316', glow: '#fb923c' },
+      rajshahi:   { id: 'rajshahi',   bn: 'রাজশাহী',    en: 'Rajshahi',   color: '#8b5cf6', glow: '#a78bfa' },
+      khulna:     { id: 'khulna',     bn: 'খুলনা',      en: 'Khulna',     color: '#0ea5e9', glow: '#38bdf8' },
+      barishal:   { id: 'barishal',   bn: 'বরিশাল',     en: 'Barishal',   color: '#06b6d4', glow: '#22d3ee' },
+      sylhet:     { id: 'sylhet',     bn: 'সিলেট',      en: 'Sylhet',     color: '#22c55e', glow: '#4ade80' },
+      rangpur:    { id: 'rangpur',    bn: 'রংপুর',      en: 'Rangpur',    color: '#ec4899', glow: '#f472b6' },
+      mymensingh: { id: 'mymensingh', bn: 'ময়মনসিংহ',  en: 'Mymensingh', color: '#eab308', glow: '#facc15' }
+    };
+
+    const DISTRICTS = [
+      // ঢাকা বিভাগ (১৩টি জেলা)
+      {
+        id: 'dhaka', bn: 'ঢাকা', en: 'Dhaka', div: 'dhaka', upazilas: 5,
+        famous: 'বাংলাদেশের রাজধানী ও প্রাণকেন্দ্র, যা ঐতিহ্যবাহী মসলিন, সমৃদ্ধ মুঘল স্থাপত্য এবং বিখ্যাত ঢাকাই বিরিয়ানি ও বাকরখানির জন্য বিশ্বজুড়ে পরিচিত। দেশের প্রধান অর্থনৈতিক, শিক্ষা ও সাংস্কৃতিক কেন্দ্র হিসেবে এই মহানগরী বাংলাদেশের আধুনিক অগ্রযাত্রার প্রতীক।',
+        attractions: 'লালবাগ কেল্লা, আহসান মঞ্জিল, জাতীয় সংসদ ভবন, কেন্দ্রীয় শহীদ মিনার ও ঢাকেশ্বরী জাতীয় মন্দির ঘুরে দেখতে পারেন।'
+      },
+      {
+        id: 'gazipur', bn: 'গাজীপুর', en: 'Gazipur', div: 'dhaka', upazilas: 5,
+        famous: 'বাংলাদেশের প্রধান শিল্পনগরী ও তৈরি পোশাক খাতের অন্যতম প্রাণকেন্দ্র, পাশাপাশি রসালো কাঁঠাল ও পেয়ারার জন্য বিখ্যাত। শালবনের সবুজ প্রকৃতি ও দেশের শীর্ষস্থানীয় কৃষি ও প্রযুক্তি বিশ্ববিদ্যালয়গুলোর উপস্থিতি একে অনন্য মর্যাদা দিয়েছে।',
+        attractions: 'ভাওয়াল জাতীয় উদ্যান, গাজীপুর সাফারি পার্ক, নুহাশ পল্লী ও ঐতিহাসিক ভাওয়াল রাজবাড়ি দর্শনার্থীদের প্রধান আকর্ষণ।'
+      },
+      {
+        id: 'narayanganj', bn: 'নারায়ণগঞ্জ', en: 'Narayanganj', div: 'dhaka', upazilas: 5,
+        famous: 'ঐতিহাসিকভাবে “প্রাচ্যের ডান্ডি” নামে পরিচিত এই জেলা সোনালি আঁশ পাট বাণিজ্য, জামদানি শাড়ি ও হোসিয়ারি শিল্পের জন্য বিখ্যাত। প্রাচীন বাংলার রাজধানী সোনারগাঁওয়ের সমৃদ্ধ ইতিহাস ও শীতলক্ষ্যা নদীর তীরবর্তী ব্যবসা-বাণিজ্য এর গর্ব।',
+        attractions: 'পানাম নগর, বাংলাদেশ লোক ও কারুশিল্প জাদুঘর, গোয়ালদী মসজিদ, হাজীগঞ্জ দুর্গ ও বাংলার তাজমহল ঘুরে দেখার মতো।'
+      },
+      {
+        id: 'munshiganj', bn: 'মুন্সীগঞ্জ', en: 'Munshiganj', div: 'dhaka', upazilas: 6,
+        famous: 'প্রাচীন বিক্রমপুরের ঐতিহ্যবাহী ভূমি হিসেবে পরিচিত এই জেলা দেশের সর্বোচ্চ আলু উৎপাদনকারী অঞ্চল এবং খ্যাতিমান জ্ঞানী-গুণীদের জন্মস্থান। পদ্মা সেতুর মাওয়া প্রান্ত ও ঐতিহাসিক নিদর্শনগুলো একে দেশের অন্যতম গুরুত্বপূর্ণ জেলায় পরিণত করেছে।',
+        attractions: 'পদ্মা সেতু ও মাওয়া ঘাট, ইদ্রাকপুর কেল্লা, আড়িয়াল বিল, জগদীশ চন্দ্র বসুর স্মৃতি জাদুঘর ও বাবা আদম শহীদের মসজিদ।'
+      },
+      {
+        id: 'manikganj', bn: 'মানিকগঞ্জ', en: 'Manikganj', div: 'dhaka', upazilas: 7,
+        famous: 'হাজারী গুড়, সমৃদ্ধ লোকসংস্কৃতি, বাউল গান ও ঐতিহ্যবাহী জমিদার বাড়ির জন্য মানিকগঞ্জ সারা দেশে সুপরিচিত। পদ্মা ও যমুনা নদীর মোহনা এবং উর্বর কৃষিভূমি এই জেলাকে প্রাকৃতিক ও সাংস্কৃতিকভাবে অত্যন্ত সমৃদ্ধ করেছে।',
+        attractions: 'বালিয়াটি জমিদার বাড়ি, তেওতা জমিদার বাড়ি, পাটুরিয়া-আরিচা ঘাট ও পদ্মা-যমুনার মোহনা পর্যটকদের কাছে জনপ্রিয়।'
+      },
+      {
+        id: 'narsingdi', bn: 'নরসিংদী', en: 'Narsingdi', div: 'dhaka', upazilas: 6,
+        famous: 'উপমহাদেশের অন্যতম প্রাচীন প্রত্নতাত্ত্বিক নগরী উয়ারী-বটেশ্বরের জন্য ইতিহাসখ্যাত এবং দেশের অন্যতম বৃহৎ তাঁতবস্ত্র ও শিল্পাঞ্চল। সুস্বাদু অমৃতসাগর কলা ও লটকনের জন্যও নরসিংদী সারা বাংলাদেশে বিশেষভাবে সমাদৃত।',
+        attractions: 'উয়ারী-বটেশ্বর প্রত্নতাত্ত্বিক জাদুঘর, ড্রিম হলিডে পার্ক, আশ্রাফপুর মসজিদ ও বালাপুর জমিদার বাড়ি ভ্রমণের সেরা স্থান।'
+      },
+      {
+        id: 'tangail', bn: 'টাঙ্গাইল', en: 'Tangail', div: 'dhaka', upazilas: 12,
+        famous: 'বিশ্ববিখ্যাত হাতে বোনা টাঙ্গাইল তাঁতের শাড়ি এবং পোড়াবাড়ির অতুলনীয় চমচমের জন্য এই জেলা অনন্য খ্যাতি অর্জন করেছে। মধুপুরের শালবন, ঐতিহাসিক জমিদার বাড়ি ও সাহিত্য-সংস্কৃতির উজ্জ্বল ঐতিহ্য টাঙ্গাইলের গর্ব।',
+        attractions: 'মধুপুর জাতীয় উদ্যান, ২০১ গম্বুজ মসজিদ, আতিয়া জামে মসজিদ, মহেরা জমিদার বাড়ি ও যমুনা সেতু সংলগ্ন এলাকা।'
+      },
+      {
+        id: 'kishoreganj', bn: 'কিশোরগঞ্জ', en: 'Kishoreganj', div: 'dhaka', upazilas: 13,
+        famous: 'বিশাল জলরাশির দৃষ্টিনন্দন হাওর, ঐতিহাসিক শোলাকিয়া ঈদগাহ ময়দান এবং পনির ও বালিশ মিষ্টির জন্য কিশোরগঞ্জ দেশজুড়ে বিখ্যাত। মৈমনসিংহ গীতিকার পুণ্যভূমি ও সমৃদ্ধ লোকসাহিত্যের উত্তরাধিকার এই জেলাকে বিশেষ মর্যাদা দিয়েছে।',
+        attractions: 'ইটনা-মিঠামইন-অষ্টগ্রাম অল-ওয়েদার সড়ক, নিকলী হাওর, ঐতিহাসিক ঈশা খাঁর জঙ্গলবাড়ি দুর্গ ও শোলাকিয়া ঈদগাহ।'
+      },
+      {
+        id: 'faridpur', bn: 'ফরিদপুর', en: 'Faridpur', div: 'dhaka', upazilas: 9,
+        famous: 'পল্লীকবি জসীমউদ্দীনের জন্মভূমি ও উন্নত মানের সোনালি পাট উৎপাদনের জন্য ফরিদপুর সারা দেশে পরিচিত। পদ্মা নদীর তীরবর্তী উর্বর ভূমি, খেজুরের গুড় এবং সমৃদ্ধ সাহিত্য-সংস্কৃতি এই জেলার অনন্য পরিচয়।',
+        attractions: 'পল্লীকবি জসীমউদ্দীনের বাড়ি ও সংগ্রহশালা, নদী গবেষণা ইনস্টিটিউট, পাথরাইল মসজিদ ও মথুরাপুর দেউল দেখতে পারেন।'
+      },
+      {
+        id: 'gopalganj', bn: 'গোপালগঞ্জ', en: 'Gopalganj', div: 'dhaka', upazilas: 5,
+        famous: 'মধুমতী নদীবিধৌত সবুজ প্রকৃতি, ঐতিহাসিক স্মৃতিস্তম্ভ এবং সুস্বাদু রসগোল্লা ও ধান উৎপাদনের জন্য গোপালগঞ্জ সুপরিচিত। বিল অঞ্চলের বৈচিত্র্যময় জীববৈচিত্র্য ও ভাসমান কৃষি পদ্ধতি এই জেলার অন্যতম আকর্ষণ।',
+        attractions: 'টুঙ্গিপাড়া ঐতিহাসিক স্থাপনা, কোটালীপাড়ার বোরো ধান ও বিল অঞ্চল, উলপুর জমিদার বাড়ি ও মধুমতী নদীতীর।'
+      },
+      {
+        id: 'madaripur', bn: 'মাদারীপুর', en: 'Madaripur', div: 'dhaka', upazilas: 5,
+        famous: 'বিখ্যাত সুস্বাদু খেজুরের রস ও গুড়, ঐতিহাসিক আড়িয়াল খাঁ নদী এবং ব্রিটিশবিরোধী আন্দোলনের গৌরবময় ইতিহাসের জন্য মাদারীপুর পরিচিত। পদ্মা সেতুর সাথে সরাসরি সংযোগ এই জেলাকে আধুনিক যোগাযোগের অন্যতম কেন্দ্রে পরিণত করেছে।',
+        attractions: 'শকুনী লেক, সেনাপতির দীঘি, ঐতিহাসিক পর্বতের বাগান, প্রণব মঠ ও আড়িয়াল খাঁ নদীতীরের মনোরম দৃশ্য।'
+      },
+      {
+        id: 'shariatpur', bn: 'শরীয়তপুর', en: 'Shariatpur', div: 'dhaka', upazilas: 6,
+        famous: 'পদ্মা ও মেঘনা নদীর বুকে জেগে ওঠা উর্বর ভূমি, ফরায়েজি আন্দোলনের নেতা হাজী শরীয়তুল্লাহর স্মৃতি এবং ঐতিহ্যবাহী ইলিশ ও পিঠার জন্য পরিচিত। পদ্মা সেতুর জাজিরা প্রান্ত এই জেলার পর্যটন ও অর্থনীতিতে নতুন প্রাণ সঞ্চার করেছে।',
+        attractions: 'পদ্মা সেতুর জাজিরা প্রান্ত, ফতেহজঙ্গপুর দুর্গ, বুড়িরহাট মসজিদ, কার্তিকপুর জমিদার বাড়ি ও সুরেশ্বর দরবার শরীফ।'
+      },
+      {
+        id: 'rajbari', bn: 'রাজবাড়ী', en: 'Rajbari', div: 'dhaka', upazilas: 5,
+        famous: 'ঐতিহাসিক গোয়ালন্দ রেলওয়ে ও ফেরিঘাট, সাহিত্যিক মীর মশাররফ হোসেনের স্মৃতি এবং সুস্বাদু চমচম ও পেঁয়াজ উৎপাদনের জন্য রাজবাড়ী বিখ্যাত। পদ্মা নদীর পাড়ঘেঁষা শান্ত গ্রামীণ প্রকৃতি ও নদীভিত্তিক জীবনযাত্রা এই জেলার প্রাণ।',
+        attractions: 'মীর মশাররফ হোসেন স্মৃতি কেন্দ্র, গোয়ালন্দ ঘাট, কল্যাণদীঘি, জামাই পাগলের মাজার ও পদ্মার চরাঞ্চল।'
+      },
+
+      // চট্টগ্রাম বিভাগ (১১টি জেলা)
+      {
+        id: 'chattogram', bn: 'চট্টগ্রাম', en: 'Chattogram', div: 'chattogram', upazilas: 15,
+        famous: 'বাংলাদেশের বাণিজ্যিক রাজধানী ও প্রধান সমুদ্রবন্দর হিসেবে দেশের অর্থনীতির প্রাণপ্রবাহ এবং ঐতিহ্যবাহী মেজবানি খাবারের জন্য বিশ্বখ্যাত। পাহাড়, সমুদ্র ও নদীর অপূর্ব মেলবন্ধন চট্টগ্রামকে দেশের অন্যতম দৃষ্টিনন্দন অঞ্চলে পরিণত করেছে।',
+        attractions: 'পতেঙ্গা সমুদ্র সৈকত, ফয়’স লেক, সীতাকুণ্ড ইকোপার্ক ও চন্দ্রনাথ পাহাড়, গুলিয়াখালী সৈকত ও কর্ণফুলী টানেল।'
+      },
+      {
+        id: 'coxsbazar', bn: 'কক্সবাজার', en: "Cox's Bazar", div: 'chattogram', upazilas: 9,
+        famous: 'বিশ্বের দীর্ঘতম অখণ্ড প্রাকৃতিক বালুকাময় সমুদ্র সৈকতের জন্য কক্সবাজার বাংলাদেশকে বিশ্ব পর্যটন মানচিত্রে গৌরবের আসনে বসিয়েছে। বাংলাদেশের একমাত্র প্রবাল দ্বীপ সেন্ট মার্টিন এবং শুঁটকি ও সামুদ্রিক মাছের ঐতিহ্য এই জেলার অন্যতম পরিচয়।',
+        attractions: 'কক্সবাজার সমুদ্র সৈকত, ইনানী ও হিমছড়ি, মেরিন ড্রাইভ সড়ক, সেন্ট মার্টিন দ্বীপ, মহেশখালী ও রামু বৌদ্ধ বিহার।'
+      },
+      {
+        id: 'bandarban', bn: 'বান্দরবান', en: 'Bandarban', div: 'chattogram', upazilas: 7,
+        famous: 'বাংলাদেশের সর্বোচ্চ পর্বতশৃঙ্গ, মেঘের রাজ্য এবং পাহাড়ি ঝরনার অপার সৌন্দর্যের জন্য বান্দরবান দেশের সেরা অ্যাডভেঞ্চার ও প্রকৃতি-পর্যটন জেলা। বহুজাতিক ক্ষুদ্র নৃগোষ্ঠীর বৈচিত্র্যময় সংস্কৃতি, তাঁতবস্ত্র ও আতিথেয়তা এই জেলার অনন্য সম্পদ।',
+        attractions: 'নীলগিরি, নীলাচল, বগালেক, নাফাখুম ও আমিয়াখুম জলপ্রপাত, স্বর্ণমন্দির এবং সাঙ্গু নদী ভ্রমণ।'
+      },
+      {
+        id: 'rangamati', bn: 'রাঙ্গামাটি', en: 'Rangamati', div: 'chattogram', upazilas: 10,
+        famous: 'আয়তনের দিক থেকে বাংলাদেশের বৃহত্তম জেলা, যা মনোমুগ্ধকর কাপ্তাই হ্রদ, মেঘে ঢাকা সাজেক ভ্যালি এবং সবুজ পাহাড়ের জন্য বিখ্যাত। পাহাড়ি বৈচিত্র্যময় সংস্কৃতি, হস্তশিল্প ও বাংলাদেশের একমাত্র জলবিদ্যুৎ কেন্দ্র এই জেলার গর্ব।',
+        attractions: 'সাজেক ভ্যালি, কাপ্তাই হ্রদ, ঝুলন্ত সেতু, শুভলং ঝরনা, রাজবন বিহার ও পলওয়েল পার্ক পর্যটকদের প্রধান আকর্ষণ।'
+      },
+      {
+        id: 'khagrachhari', bn: 'খাগড়াছড়ি', en: 'Khagrachhari', div: 'chattogram', upazilas: 9,
+        famous: 'প্রাকৃতিক রহস্যময় আলুটিলা গুহা, সবুজ পাহাড়ের আঁকাবাঁকা পথ এবং শান্তিময় পাহাড়ি জীবনযাত্রার জন্য খাগড়াছড়ি পর্যটকদের কাছে অত্যন্ত প্রিয়। জুম চাষ, পাহাড়ি ফল ও ত্রিপুরা-মারমা-চাকমা জনগোষ্ঠীর সমৃদ্ধ সংস্কৃতি একে স্বতন্ত্র রূপ দিয়েছে।',
+        attractions: 'আলুটিলা প্রাকৃতিক গুহা, রিসাং ঝরনা, দেবতা পুকুর, মায়াবিনী লেক ও জেলা পরিষদ হর্টিকালচার পার্ক।'
+      },
+      {
+        id: 'cumilla', bn: 'কুমিল্লা', en: 'Cumilla', div: 'chattogram', upazilas: 17,
+        famous: 'জিআই স্বীকৃত ঐতিহ্যবাহী রসমালাই, খাদি কাপড় এবং প্রাচীন বৌদ্ধ সভ্যতার প্রত্নতাত্ত্বিক নিদর্শন ময়নামতির জন্য কুমিল্লা বিশ্বজুড়ে পরিচিত। শিক্ষা, সংস্কৃতি ও বাংলাদেশের সমবায় আন্দোলনের সূতিকাগার হিসেবেও এই জেলার অবদান অনন্য।',
+        attractions: 'শালবন বৌদ্ধ বিহার, ময়নামতি জাদুঘর, ধর্মসাগর দীঘি, বার্ড (BARD), লালমাই পাহাড় ও ময়নামতি ওয়ার সিমেট্রি।'
+      },
+      {
+        id: 'brahmanbaria', bn: 'ব্রাহ্মণবাড়িয়া', en: 'Brahmanbaria', div: 'chattogram', upazilas: 9,
+        famous: 'ওস্তাদ আলাউদ্দিন খাঁর স্মৃতিবিজড়িত “বাংলাদেশের সাংস্কৃতিক রাজধানী”, তিতাস নদী এবং অতুলনীয় ছানামুখী মিষ্টির জন্য ব্রাহ্মণবাড়িয়া বিখ্যাত। দেশের অন্যতম প্রধান প্রাকৃতিক গ্যাসক্ষেত্র তিতাস গ্যাস এই জেলার জাতীয় অর্থনীতিতে বিশাল অবদান রাখছে।',
+        attractions: 'আরিফাইল মসজিদ, উলচাপাড়া মসজিদ, কেল্লা শহীদ মাজার, হরিপুর জমিদার বাড়ি ও তিতাস নদীতীর।'
+      },
+      {
+        id: 'chandpur', bn: 'চাঁদপুর', en: 'Chandpur', div: 'chattogram', upazilas: 8,
+        famous: '“ইলিশের বাড়ি চাঁদপুর” নামে বিশ্বপরিচিত এই জেলা পদ্মা, মেঘনা ও ডাকাতিয়া নদীর অপূর্ব মিলনস্থলে অবস্থিত। সুস্বাদু রুপালি ইলিশ, নদীবন্দর বাণিজ্য এবং চরাঞ্চলের মনোরম সূর্যাস্ত চাঁদপুরকে সবার কাছে অনন্য করে তুলেছে।',
+        attractions: 'বড় স্টেশন মোলহেড (তিন নদীর মোহনা), মিনি কক্সবাজার খ্যাত মেঘনার চর, রূপসা জমিদার বাড়ি ও লোহাগড় মঠ।'
+      },
+      {
+        id: 'noakhali', bn: 'নোয়াখালী', en: 'Noakhali', div: 'chattogram', upazilas: 9,
+        famous: 'মনোমুগ্ধকর নিঝুম দ্বীপ, চিত্রা হরিণের অভয়ারণ্য, সুস্বাদু নারকেল নাড়ু ও ঐতিহ্যবাহী আঞ্চলিক সংস্কৃতির জন্য নোয়াখালী সুপরিচিত। মহাত্মা গান্ধীর স্মৃতিবিজড়িত গান্ধী আশ্রম এবং প্রবাসীদের রেমিট্যান্স অবদান এই জেলার অন্যতম গর্ব।',
+        attractions: 'নিঝুম দ্বীপ জাতীয় উদ্যান, গান্ধী আশ্রম, বজরা শাহী মসজিদ, মুছাপুর ক্লোজার ও স্বর্ণদ্বীপ ভ্রমণের দারুণ স্থান।'
+      },
+      {
+        id: 'feni', bn: 'ফেনী', en: 'Feni', div: 'chattogram', upazilas: 6,
+        famous: 'ঢাকা-চট্টগ্রাম যোগাযোগের কৌশলগত প্রবেশদ্বার, প্রাকৃতিক সৌন্দর্যমণ্ডিত মুহুরী প্রজেক্ট এবং দেশের অন্যতম শিক্ষাবান্ধব ও প্রবাসী-সমৃদ্ধ জেলা। ঐতিহাসিক স্থাপনা ও ছিমছাম নগরায়ণের জন্য ফেনী আধুনিক বাংলাদেশের অন্যতম অগ্রসর অঞ্চল।',
+        attractions: 'মুহুরী সেচ প্রকল্প ও পাখির অভয়ারণ্য, বিজয় সিংহ দীঘি, শমসের গাজীর বাঁশের কেল্লা ও রাজাঝির দীঘি।'
+      },
+      {
+        id: 'lakshmipur', bn: 'লক্ষ্মীপুর', en: 'Lakshmipur', div: 'chattogram', upazilas: 5,
+        famous: 'বাংলাদেশের অন্যতম প্রধান সুপারি, নারকেল ও সয়াবিন উৎপাদনকারী জেলা এবং ঐতিহ্যবাহী মেঘনা নদীর রুপালি ইলিশের জন্য বিখ্যাত। সুস্বাদু মহিষের দই ও জমিদারি স্থাপত্যের ঐতিহ্য লক্ষ্মীপুরকে স্বতন্ত্র পরিচিতি দিয়েছে।',
+        attractions: 'দালাল বাজার জমিদার বাড়ি, মতিরহাট ও আলেকজান্ডার মেঘনা সৈকত, তিতা খাঁ জামে মসজিদ ও কামানখোলা জমিদার বাড়ি।'
+      },
+
+      // রাজশাহী বিভাগ (৮টি জেলা)
+      {
+        id: 'rajshahi', bn: 'রাজশাহী', en: 'Rajshahi', div: 'rajshahi', upazilas: 9,
+        famous: '“শিক্ষানগরী ও সিল্কসিটি” খ্যাত রাজশাহী সুস্বাদু ফজলি আম, ঐতিহ্যবাহী রাজশাহী রেশম এবং দেশের সবচেয়ে পরিচ্ছন্ন ও সবুজ শহরের জন্য গর্বিত। পদ্মা নদীর শান্ত তীর ও প্রাচীন বরেন্দ্র ভূমির সমৃদ্ধ ইতিহাস একে অনন্য করে তুলেছে।',
+        attractions: 'পুঠিয়া রাজবাড়ি, বরেন্দ্র গবেষণা জাদুঘর, পদ্মা গার্ডেন ও টি-বাঁধ, বাঘা শাহী মসজিদ এবং রাজশাহী বিশ্ববিদ্যালয় ক্যাম্পাস।'
+      },
+      {
+        id: 'bogura', bn: 'বগুড়া', en: 'Bogura', div: 'rajshahi', upazilas: 12,
+        famous: 'বাংলার প্রাচীনতম রাজধানী পুণ্ড্রনগর বা মহাস্থানগড়ের জন্য ইতিহাসখ্যাত এবং জিআই স্বীকৃত অমৃতসম বগুড়ার দইয়ের জন্য বিশ্বজুড়ে পরিচিত। উত্তরবঙ্গের প্রবেশদ্বার ও বাণিজ্যিক প্রাণকেন্দ্র হিসেবে বগুড়ার গুরুত্ব অপরিসীম।',
+        attractions: 'মহাস্থানগড় ও প্রত্নতাত্ত্বিক জাদুঘর, বেহুলার বাসরঘর (গোকুল মেধ), ভাসু বিহার, খেরুয়া মসজিদ ও মম-ইন ইকোপার্ক।'
+      },
+      {
+        id: 'chapainawabganj', bn: 'চাঁপাইনবাবগঞ্জ', en: 'Chapainawabganj', div: 'rajshahi', upazilas: 5,
+        famous: '“বাংলাদেশের আমের রাজধানী” হিসেবে পরিচিত এই জেলা ল্যাংড়া, ক্ষীরশাপাতি ও হিমসাগর আম এবং ঐতিহ্যবাহী গম্ভীরা গানের জন্য বিখ্যাত। কাঁসা-পিতল শিল্প ও প্রাচীন গৌড়ের অমূল্য স্থাপত্য নিদর্শন এই জেলার গর্ব।',
+        attractions: 'ঐতিহাসিক ছোট সোনা মসজিদ, তাহখানা কমপ্লেক্স, দারাসবাড়ি মসজিদ, বাবুডাইং ও বিশাল আমের বাগান।'
+      },
+      {
+        id: 'naogaon', bn: 'নওগাঁ', en: 'Naogaon', div: 'rajshahi', upazilas: 11,
+        famous: 'ইউনেস্কো বিশ্ব ঐতিহ্যবাহী পাহাড়পুর বৌদ্ধ বিহার (সোমপুর মহাবিহার) এবং দেশের অন্যতম প্রধান ধান ও আম উৎপাদনকারী জেলা হিসেবে বিখ্যাত। প্রাচীন বরেন্দ্র সভ্যতার নিদর্শন ও সবুজ শস্যভাণ্ডার নওগাঁর অনন্য অহংকার।',
+        attractions: 'পাহাড়পুর বৌদ্ধ বিহার, কুসুম্বা মসজিদ, পতিসর রবীন্দ্র কাছারিবাড়ি, দুবলহাটি রাজবাড়ি ও আলতাদীঘি জাতীয় উদ্যান।'
+      },
+      {
+        id: 'natore', bn: 'নাটোর', en: 'Natore', div: 'rajshahi', upazilas: 7,
+        famous: 'জিআই স্বীকৃত অতুলনীয় “নাটোরের কাঁচাগোল্লা”, কবি জীবনানন্দ দাশের বনলতা সেন এবং ঐতিহাসিক উত্তরা গণভবনের জন্য সারা দেশে সুপরিচিত। চলনবিলের বিশাল জলরাশি ও ঔষধি গ্রাম নাটোরকে বিশেষ মর্যাদা দিয়েছে।',
+        attractions: 'উত্তরা গণভবন (দীঘাপতিয়া রাজবাড়ি), রানী ভবানীর নাটোর রাজবাড়ি, চলনবিল, হালতি বিল ও ঔষধি গ্রাম লক্ষ্মীপুর।'
+      },
+      {
+        id: 'pabna', bn: 'পাবনা', en: 'Pabna', div: 'rajshahi', upazilas: 9,
+        famous: 'বাংলাদেশের প্রথম পারমাণবিক বিদ্যুৎকেন্দ্র (রূপপুর), ঐতিহাসিক হার্ডিঞ্জ ব্রিজ এবং দেশের প্রধান হোসিয়ারি ও দুগ্ধশিল্পের জন্য পাবনা বিখ্যাত। ঐতিহ্যবাহী মানসিক হাসপাতাল, তাড়াশ ভবন ও সুস্বাদু প্যারা সন্দেশ এই জেলার পরিচিতি।',
+        attractions: 'হার্ডিঞ্জ ব্রিজ ও লালন শাহ সেতু, জোড় বাংলা মন্দির, শাহী মসজিদ (চাটমোহর), তাড়াশ ভবন ও গাজনার বিল।'
+      },
+      {
+        id: 'sirajganj', bn: 'সিরাজগঞ্জ', en: 'Sirajganj', div: 'rajshahi', upazilas: 9,
+        famous: 'ঐতিহ্যবাহী তাঁতশিল্প, যমুনা বহুমুখী সেতু এবং বাঘাবাড়ীর খাঁটি দুধ ও ঘিয়ের জন্য সিরাজগঞ্জ সারা বাংলাদেশে সমাদৃত। রবীন্দ্রনাথ ঠাকুরের স্মৃতিবিজড়িত শাহজাদপুর ও যমুনার বিস্তীর্ণ সৌন্দর্য এই জেলার গর্ব।',
+        attractions: 'শাহজাদপুর রবীন্দ্র কাছারিবাড়ি, যমুনা সেতু ইকোপার্ক, নবরত্ন মন্দির, চলনবিল ও সিরাজগঞ্জ হার্ডপয়েন্ট।'
+      },
+      {
+        id: 'joypurhat', bn: 'জয়পুরহাট', en: 'Joypurhat', div: 'rajshahi', upazilas: 5,
+        famous: 'উত্তরবঙ্গের অন্যতম শস্যভাণ্ডার, দেশের বৃহত্তম চিনিকল এবং চুনাপাথর ও কয়লার খনিজ সম্পদের জন্য জয়পুরহাট বিশেষভাবে পরিচিত। শান্তিপূর্ণ জনপদ ও প্রাচীন প্রত্নতাত্ত্বিক নিদর্শন এই ছোট জেলাটিকে সমৃদ্ধ করেছে।',
+        attractions: 'নান্দাইল দীঘি, বার শিবালয় মন্দির, লকমা রাজবাড়ি, পাথরঘাটা ও শিশু উদ্যান ভ্রমণের সুন্দর স্থান।'
+      },
+
+      // খুলনা বিভাগ (১০টি জেলা)
+      {
+        id: 'khulna', bn: 'খুলনা', en: 'Khulna', div: 'khulna', upazilas: 9,
+        famous: 'বিশ্বের বৃহত্তম ম্যানগ্রোভ বন সুন্দরবনের প্রবেশদ্বার এবং রপ্তানিযোগ্য বাগদা চিংড়ি ও ঐতিহ্যবাহী চুইঝাল খাবারের জন্য খুলনা বিশ্বখ্যাত। রূপসা ও ভৈরব নদের তীরবর্তী এই বিভাগীয় শহর শিল্প, বন্দর ও প্রকৃতির অপূর্ব সমন্বয়।',
+        attractions: 'সুন্দরবন ভ্রমণ, করমজল ইকো-ট্যুরিজম কেন্দ্র, রবীন্দ্র কমপ্লেক্স (দক্ষিণডিহি), রূপসা সেতু ও শহীদ হাদিস পার্ক।'
+      },
+      {
+        id: 'bagerhat', bn: 'বাগেরহাট', en: 'Bagerhat', div: 'khulna', upazilas: 9,
+        famous: 'ইউনেস্কো বিশ্ব ঐতিহ্যবাহী ষাট গম্বুজ মসজিদ, হযরত খান জাহান আলীর পুণ্যভূমি এবং মোংলা সমুদ্রবন্দরের জন্য বাগেরহাট বিশ্বজুড়ে বিখ্যাত। সুন্দরবনের বিশাল অংশ ও সাদা সোনা খ্যাত চিংড়ি শিল্প এই জেলার অর্থনীতির মূল চালিকাশক্তি।',
+        attractions: 'ষাট গম্বুজ মসজিদ, খান জাহান আলীর মাজার ও ঘোড়াদীঘি, বাগেরহাট জাদুঘর, কোদলা মঠ ও সুন্দরবনের কটকা-কচিখালী।'
+      },
+      {
+        id: 'satkhira', bn: 'সাতক্ষীরা', en: 'Satkhira', div: 'khulna', upazilas: 7,
+        famous: 'সুন্দরবনের খাঁটি মধু, সুস্বাদু হিমসাগর আম, সন্দেশ (ক্ষীরসন্দেশ) এবং চিংড়ি রপ্তানির জন্য সাতক্ষীরা সারা দেশে বিখ্যাত। দক্ষিণ-পশ্চিম সীমান্তবর্তী এই জেলা প্রাচীন মন্দির স্থাপত্য ও সুন্দরবনের কলাগাছিয়া-মুন্সীগঞ্জ এলাকার জন্য পরিচিত।',
+        attractions: 'সুন্দরবনের কলাগাছিয়া ইকোট্যুরিজম, শ্যামনগরের ঐতিহাসিক যশোরেশ্বরী কালী মন্দির, মোজাফফর গার্ডেন ও নলতা শরীফ।'
+      },
+      {
+        id: 'jashore', bn: 'যশোর', en: 'Jashore', div: 'khulna', upazilas: 8,
+        famous: 'বাংলাদেশের প্রথম শত্রুমুক্ত জেলা, খেজুরের রস ও পাটালি গুড় এবং গদখালীর রঙিন ফুলের রাজধানীর জন্য যশোর সারা দেশে অনন্য। মহাকবি মাইকেল মধুসূদন দত্তের জন্মভূমি এবং ঐতিহ্যবাহী নকশিকাঁথা ও আইটি পার্ক এই জেলার গর্ব।',
+        attractions: 'গদখালী ফুলের বাগান, সাগরদাঁড়ি মধুপল্লী, যশোর কালেক্টরেট পার্ক, ভরত ভায়না বৌদ্ধ স্তূপ ও বেনাপোল স্থলবন্দর।'
+      },
+      {
+        id: 'kushtia', bn: 'কুষ্টিয়া', en: 'Kushtia', div: 'khulna', upazilas: 6,
+        famous: '“বাংলার সাংস্কৃতিক রাজধানী” হিসেবে খ্যাত কুষ্টিয়া বাউল সম্রাট ফকির লালন শাহের আখড়া এবং রবীন্দ্রনাথের শিলাইদহ কুঠিবাড়ির জন্য বিশ্বপরিচিত। ঐতিহ্যবাহী তিলের খাজা, কুলফি মালাই ও তাঁতশিল্প এই জেলার অনন্য ঐতিহ্য।',
+        attractions: 'লালন সাঁইয়ের আখড়া (ছেঁউড়িয়া), শিলাইদহ রবীন্দ্র কুঠিবাড়ি, কাঙাল হরিনাথ জাদুঘর ও লালন শাহ সেতু।'
+      },
+      {
+        id: 'jhenaidah', bn: 'ঝিনাইদহ', en: 'Jhenaidah', div: 'khulna', upazilas: 6,
+        famous: 'এশিয়ার অন্যতম বৃহৎ ঐতিহাসিক বটগাছ (মল্লিকপুর), সুলতানি আমলের বারোবাজারের প্রাচীন মসজিদসমূহ এবং কলা ও খেজুর গুড়ের জন্য বিখ্যাত। মরমি কবি পাগলা কানাই ও বীরশ্রেষ্ঠ হামিদুর রহমানের স্মৃতি এই জেলাকে গৌরবান্বিত করেছে।',
+        attractions: 'সুইতলা-মল্লিকপুরের ঐতিহাসিক বটগাছ, বারোবাজার প্রত্নতাত্ত্বিক নগরী, মিয়া বাড়ি জমিদার বাড়ি ও নলডাঙ্গা রাজবাড়ি।'
+      },
+      {
+        id: 'chuadanga', bn: 'চুয়াডাঙ্গা', en: 'Chuadanga', div: 'khulna', upazilas: 4,
+        famous: 'মুক্তিযুদ্ধের সূচনালগ্নে বাংলাদেশের প্রথম অস্থায়ী রাজধানীর মর্যাদাপ্রাপ্ত এবং দেশের অন্যতম বৃহৎ দর্শনা চিনিকল ও ভুট্টা চাষের জন্য বিখ্যাত। সুস্বাদু আম, পান ও উর্বর কৃষি অর্থনীতি চুয়াডাঙ্গার প্রাণ।',
+        attractions: 'দর্শনা কেরু অ্যান্ড কোং চিনিকল, ঘোলদাড়ি শাহী মসজিদ, আট কবর মুক্তিযুদ্ধ স্মৃতিসৌধ ও ডিসি ইকোপার্ক।'
+      },
+      {
+        id: 'magura', bn: 'মাগুরা', en: 'Magura', div: 'khulna', upazilas: 4,
+        famous: 'বিশ্বসেরা ক্রিকেটার সাকিব আল হাসানের জন্মভূমি, ঐতিহ্যবাহী কাত্যায়নী পূজা উৎসব এবং সমৃদ্ধ কৃষি ও মৎস্য উৎপাদনের জন্য মাগুরা পরিচিত। নবগঙ্গা নদীর তীরে অবস্থিত এই শান্ত জনপদ লোকসংস্কৃতি ও ক্রীড়াঙ্গনে উজ্জ্বল।',
+        attractions: 'রাজা সীতারাম রায়ের প্রাসাদ, শ্রীপুর জমিদার বাড়ি, সিদ্ধেশ্বরী মঠ ও নবগঙ্গা নদীতীরের মনোরম পরিবেশ।'
+      },
+      {
+        id: 'narail', bn: 'নড়াইল', en: 'Narail', div: 'khulna', upazilas: 3,
+        famous: 'বিশ্ববরেণ্য চিত্রশিল্পী এস এম সুলতানের স্মৃতি, বাংলাদেশ ক্রিকেটের কিংবদন্তি মাশরাফি বিন মর্তুজা এবং চিত্রা নদীর সৌন্দর্যের জন্য বিখ্যাত। সুস্বাদু খেজুরের গুড়, প্যারা সন্দেশ ও ঐতিহ্যবাহী নৌকাবাইচ নড়াইলের প্রাণ।',
+        attractions: 'এস এম সুলতান স্মৃতি সংগ্রহশালা, নিরিবিলি পিকনিক স্পট, অরুণিমা ইকো রিসোর্ট ও চিত্রা নদীর বাঁধাঘাট।'
+      },
+      {
+        id: 'meherpur', bn: 'মেহেরপুর', en: 'Meherpur', div: 'khulna', upazilas: 3,
+        famous: '১৯৭১ সালের ১৭ এপ্রিল বাংলাদেশের প্রথম সরকারের শপথ গ্রহণের ঐতিহাসিক ভূমি মুজিবনগরের জন্য মেহেরপুর জাতির ইতিহাসে চিরস্মরণীয়। সুস্বাদু সাবিত্রী মিষ্টি, রসকদম্ব এবং আম ও লিচুর জন্যও এই জেলা বিশেষভাবে পরিচিত।',
+        attractions: 'মুজিবনগর স্মৃতিসৌধ ও মুক্তিযুদ্ধ কমপ্লেক্স, আমঝুপি নীলকুঠি, ভাটপাড়া নীলকুঠি ও ভৈরব নদের তীর।'
+      },
+
+      // বরিশাল বিভাগ (৬টি জেলা)
+      {
+        id: 'barishal', bn: 'বরিশাল', en: 'Barishal', div: 'barishal', upazilas: 10,
+        famous: '“বাংলার ভেনিস” খ্যাত নদীমাতৃক বরিশাল শেরেবাংলা এ কে ফজলুল হক ও কবি জীবনানন্দ দাশের স্মৃতি এবং ধান-নদী-খালের জন্য বিখ্যাত। সুস্বাদু আমড়া, পেয়ারা ও অতিথিপরায়ণ মানুষের সংস্কৃতি এই বিভাগীয় শহরের অনন্য পরিচয়।',
+        attractions: 'দুর্গাসাগর দীঘি, গুঠিয়া বায়তুল আমান জামে মসজিদ, ভীমরুলির ভাসমান পেয়ারা বাজার, লাকুটিয়া জমিদার বাড়ি ও কীর্তনখোলা নদীতীর।'
+      },
+      {
+        id: 'patuakhali', bn: 'পটুয়াখালী', en: 'Patuakhali', div: 'barishal', upazilas: 8,
+        famous: '“সাগরকন্যা” কুয়াকাটার জন্য বিশ্বপরিচিত, যেখানে একই স্থান থেকে সূর্যোদয় ও সূর্যাস্তের বিরল দৃশ্য উপভোগ করা যায়। পায়রা সমুদ্রবন্দর, বিশাল মৎস্য সম্পদ ও রাখাইন জনগোষ্ঠীর ঐতিহ্য এই জেলাকে সমৃদ্ধ করেছে।',
+        attractions: 'কুয়াকাটা সমুদ্র সৈকত, ফাতরার চর, লাল কাঁকড়ার দ্বীপ, রাখাইন পল্লী, সীমা বৌদ্ধ বিহার ও পায়রা বন্দর।'
+      },
+      {
+        id: 'bhola', bn: 'ভোলা', en: 'Bhola', div: 'barishal', upazilas: 7,
+        famous: 'বাংলাদেশের বৃহত্তম ও একমাত্র পূর্ণাঙ্গ দ্বীপ জেলা, যা প্রাকৃতিক গ্যাসক্ষেত্র, খাঁটি মহিষের দই এবং রুপালি ইলিশের জন্য বিখ্যাত। মনপুরা দ্বীপের নির্জন প্রকৃতি ও মেঘনা-তেঁতুলিয়া নদীর বিশালতা ভোলাকে অনন্য করে তুলেছে।',
+        attractions: 'মনপুরা দ্বীপ, চর কুকরি-মুকরি বন্যপ্রাণী অভয়ারণ্য, জ্যাকব টাওয়ার (চরফ্যাশন) ও বীরশ্রেষ্ঠ মোস্তফা কামাল জাদুঘর।'
+      },
+      {
+        id: 'pirojpur', bn: 'পিরোজপুর', en: 'Pirojpur', div: 'barishal', upazilas: 7,
+        famous: 'স্বরূপকাঠির ভাসমান পেয়ারা বাজার, নৌকা তৈরির প্রাচীন শিল্প এবং সুস্বাদু নারকেল ও সুপারির জন্য পিরোজপুর সারা দেশে বিখ্যাত। সন্ধ্যা ও বলেশ্বর নদীতীরের সবুজ বাগান ও শান্ত জলপথ পর্যটকদের মুগ্ধ করে।',
+        attractions: 'আটঘর কুড়িয়ানার ভাসমান পেয়ারা বাজার ও নৌকার হাট, রায়েরকাঠী জমিদার বাড়ি, মমিন মসজিদ ও হরিণপালা ইকোপার্ক।'
+      },
+      {
+        id: 'barguna', bn: 'বরগুনা', en: 'Barguna', div: 'barishal', upazilas: 6,
+        famous: 'সুন্দরবনের পূর্বাংশ টেংরাগিরি বনাঞ্চল, শুভসন্ধ্যা সমুদ্র সৈকত এবং প্রচুর ইলিশ ও সামুদ্রিক মাছ আহরণের জন্য বরগুনা সুপরিচিত। পায়রা, বিষখালী ও বলেশ্বর নদীর মোহনায় অবস্থিত এই জেলা প্রকৃতিপ্রেমীদের স্বর্গরাজ্য।',
+        attractions: 'শুভসন্ধ্যা সমুদ্র সৈকত, টেংরাগিরি (ফাতরার বন) ইকোপার্ক, লালদিয়া বন, বিবিচিনি শাহী মসজিদ ও হরিণঘাটা বন।'
+      },
+      {
+        id: 'jhalokati', bn: 'ঝালকাঠি', en: 'Jhalokati', div: 'barishal', upazilas: 4,
+        famous: 'ভীমরুলির বিখ্যাত ভাসমান পেয়ারা বাজার, শীতলপাটি ও ঐতিহ্যবাহী গামছা শিল্পের জন্য ঝালকাঠি “বাংলার শস্য ও ফলের বাগান” হিসেবে পরিচিত। সুগন্ধা নদীর তীরবর্তী এই ছিমছাম জেলা ঐতিহাসিক বাণিজ্যকেন্দ্র হিসেবেও খ্যাত।',
+        attractions: 'ভীমরুলি ভাসমান পেয়ারা বাজার, কীর্তিপাশা জমিদার বাড়ি, সুজাবাদ কেল্লা, গালুয়া পাকা মসজিদ ও ধানসিঁড়ি নদী।'
+      },
+
+      // সিলেট বিভাগ (৪টি জেলা)
+      {
+        id: 'sylhet', bn: 'সিলেট', en: 'Sylhet', div: 'sylhet', upazilas: 13,
+        famous: 'আধ্যাত্মিক রাজধানী, সবুজ চা-বাগান, স্বচ্ছ জলের নদী এবং “দুটি পাতা একটি কুঁড়ির দেশ” হিসেবে সিলেট বিশ্বজুড়ে সমাদৃত। হযরত শাহজালাল (রহ.) ও শাহপরান (রহ.)-এর মাজার এবং সাতকড়ার অনন্য স্বাদ সিলেটের গর্ব।',
+        attractions: 'জাফলং, রাতারগুল সোয়াম্প ফরেস্ট, ভোলাগঞ্জ সাদা পাথর, বিছানাকান্দি, লালাখাল ও হযরত শাহজালাল (রহ.)-এর মাজার।'
+      },
+      {
+        id: 'moulvibazar', bn: 'মৌলভীবাজার', en: 'Moulvibazar', div: 'sylhet', upazilas: 7,
+        famous: '“বাংলাদেশের চায়ের রাজধানী” শ্রীমঙ্গল, সাত রঙের চা, কমলালেবু এবং মণিপুরী তাঁতশিল্পের জন্য মৌলভীবাজার বিশ্বখ্যাত। চিরসবুজ লাউয়াছড়া রেইনফরেস্ট ও মাধবকুণ্ড জলপ্রপাত একে দেশের শীর্ষ ইকো-ট্যুরিজম জেলায় পরিণত করেছে।',
+        attractions: 'শ্রীমঙ্গলের চা-বাগান, লাউয়াছড়া জাতীয় উদ্যান, মাধবকুণ্ড জলপ্রপাত, হামহাম ঝরনা, বাইক্কা বিল ও মাধবপুর লেক।'
+      },
+      {
+        id: 'sunamganj', bn: 'সুনামগঞ্জ', en: 'Sunamganj', div: 'sylhet', upazilas: 12,
+        famous: 'রামসার সাইট খ্যাত অপূর্ব টাঙ্গুয়ার হাওর, মরমী কবি হাসন রাজা ও বাউল সম্রাট শাহ আবদুল করিমের পুণ্যভূমি হিসেবে সুনামগঞ্জ বিখ্যাত। মেঘালয় পাহাড়ের পাদদেশে নীল জলরাশি ও সুরমা নদীর সৌন্দর্য এই জেলাকে অনন্য করেছে।',
+        attractions: 'টাঙ্গুয়ার হাওর, নীলাদ্রি লেক (শহীদ সিরাজ লেক), শিমুল বাগান, জাদুকাটা নদী, বারিক্কা টিলা ও হাসন রাজা জাদুঘর।'
+      },
+      {
+        id: 'habiganj', bn: 'হবিগঞ্জ', en: 'Habiganj', div: 'sylhet', upazilas: 9,
+        famous: 'সবুজ চা-বাগান, দেশের অন্যতম বৃহৎ প্রাকৃতিক গ্যাসক্ষেত্র (বিবিয়ানা ও রশিদপুর) এবং বন্যপ্রাণীর অভয়ারণ্য সাতছড়ি ও রেমা-কালেঙ্গার জন্য বিখ্যাত। পাহাড়ি টিলা, হাওর ও আধুনিক শিল্পাঞ্চলের সমন্বয়ে হবিগঞ্জ দ্রুত বিকাশমান।',
+        attractions: 'সাতছড়ি জাতীয় উদ্যান, রেমা-কালেঙ্গা বন্যপ্রাণী অভয়ারণ্য, শংকরপাশা শাহী মসজিদ, লক্ষ্মীবাঁওড় জলাবন ও চা-বাগান।'
+      },
+
+      // রংপুর বিভাগ (৮টি জেলা)
+      {
+        id: 'rangpur', bn: 'রংপুর', en: 'Rangpur', div: 'rangpur', upazilas: 8,
+        famous: 'নারী জাগরণের অগ্রদূত বেগম রোকেয়ার জন্মভূমি, জিআই স্বীকৃত ঐতিহ্যবাহী শতরঞ্জি শিল্প এবং রসালো হাঁড়িভাঙা আমের জন্য রংপুর বিশ্বপরিচিত। ঐতিহাসিক তাজহাট জমিদার বাড়ি ও সমৃদ্ধ উত্তরবঙ্গের সংস্কৃতি এই বিভাগীয় শহরের গর্ব।',
+        attractions: 'তাজহাট জমিদার বাড়ি ও জাদুঘর, বেগম রোকেয়া স্মৃতিকেন্দ্র (পায়রাবন্দ), ভিন্নজগৎ, চিকলী বিল ও কারমাইকেল কলেজ।'
+      },
+      {
+        id: 'dinajpur', bn: 'দিনাজপুর', en: 'Dinajpur', div: 'rangpur', upazilas: 13,
+        famous: 'সুস্বাদু কাটারিভোগ চাল, রসালো লিচু এবং দেশের একমাত্র ভূগর্ভস্থ কয়লা খনি (বড়পুকুরিয়া) ও মধ্যপাড়া কঠিন শিলা খনির জন্য দিনাজপুর বিখ্যাত। টেরাকোটা শিল্পের অমূল্য নিদর্শন কান্তজিউ মন্দির ও রামসাগর দীঘি এই জেলার গর্ব।',
+        attractions: 'কান্তজিউ মন্দির, রামসাগর জাতীয় উদ্যান, স্বপ্নপুরী, নয়াবাদ মসজিদ, দিনাজপুর রাজবাড়ি ও সিংড়া জাতীয় উদ্যান।'
+      },
+      {
+        id: 'panchagarh', bn: 'পঞ্চগড়', en: 'Panchagarh', div: 'rangpur', upazilas: 5,
+        famous: 'বাংলাদেশের সর্বউত্তরের জেলা ও “হিমালয় কন্যা”, যেখান থেকে শরৎ-হেমন্তে খালি চোখেই শ্বেতশুভ্র কাঞ্চনজঙ্ঘা পর্বতশৃঙ্গ দেখা যায়। সমতল ভূমির চা-বাগান ও প্রাচীন ভেতরগড় দুর্গনগরী পঞ্চগড়কে অনন্য পর্যটনকেন্দ্রে পরিণত করেছে।',
+        attractions: 'তেঁতুলিয়া ডাকবাংলো থেকে কাঞ্চনজঙ্ঘা দর্শন, বাংলাবান্ধা জিরো পয়েন্ট, সমতলের চা-বাগান, ভেতরগড় ও রক্স মিউজিয়াম।'
+      },
+      {
+        id: 'thakurgaon', bn: 'ঠাকুরগাঁও', en: 'Thakurgaon', div: 'rangpur', upazilas: 5,
+        famous: 'দেশের অন্যতম বৃহৎ খাদ্যশস্য উৎপাদনকারী অঞ্চল, ঐতিহ্যবাহী ধামের গান এবং এশিয়ার অন্যতম বৃহৎ সূর্যপুরী আমগাছের জন্য ঠাকুরগাঁও পরিচিত। সবুজ সমতল ভূমি ও প্রাচীন জামালপুর জমিদার বাড়ি মসজিদ এই জেলার ঐতিহ্য।',
+        attractions: 'বালিয়াডাঙ্গীর ২০০ বছরের পুরোনো সূর্যপুরী আমগাছ, জামালপুর জামে মসজিদ, রাণীশংকৈল জমিদার বাড়ি ও ফান সিটি।'
+      },
+      {
+        id: 'nilphamari', bn: 'নীলফামারী', en: 'Nilphamari', div: 'rangpur', upazilas: 6,
+        famous: 'ব্রিটিশ আমলের নীলচাষের ইতিহাস, দেশের বৃহত্তম সৈয়দপুর রেলওয়ে কারখানা এবং উত্তরা ইপিজেডের শিল্পোন্নয়নের জন্য নীলফামারী বিখ্যাত। চিনি মসজিদের অনন্য কারুকাজ ও তিস্তা ব্যারেজ এই জেলার অন্যতম পরিচিতি।',
+        attractions: 'নীলসাগর দীঘি, সৈয়দপুর চিনি মসজিদ, তিস্তা ব্যারেজ সংলগ্ন এলাকা, ধর্মপালের গড় ও সৈয়দপুর রেলওয়ে কারখানা।'
+      },
+      {
+        id: 'lalmonirhat', bn: 'লালমনিরহাট', en: 'Lalmonirhat', div: 'rangpur', upazilas: 5,
+        famous: 'বাংলাদেশের বৃহত্তম সেচ প্রকল্প তিস্তা ব্যারেজ, ঐতিহাসিক তিন বিঘা করিডোর এবং উত্তরবঙ্গের সীমান্তবর্তী প্রাকৃতিক সৌন্দর্যের জন্য পরিচিত। ভুট্টা ও তামাক উৎপাদন এবং প্রাচীন হারানো মসজিদ এই জেলার ঐতিহাসিক সম্পদ।',
+        attractions: 'তিস্তা ব্যারেজ ও দোয়ানী পার্ক, তিন বিঘা করিডোর (দহগ্রাম-আঙ্গরপোতা), কাকিনা জমিদার বাড়ি ও ৬৯ হিজরির হারানো মসজিদ।'
+      },
+      {
+        id: 'kurigram', bn: 'কুড়িগ্রাম', en: 'Kurigram', div: 'rangpur', upazilas: 9,
+        famous: 'ব্রহ্মপুত্র, ধরলা ও তিস্তাসহ ১৬টি নদীর অপূর্ব সমারোহ, ঐতিহাসিক চিলমারী বন্দর এবং ভাওয়াইয়া গানের সমৃদ্ধ ঐতিহ্যের জন্য কুড়িগ্রাম বিখ্যাত। চরাঞ্চলের জীবনযাত্রা ও মুক্তিযুদ্ধের মুক্তাঞ্চল রৌমারী এই জেলার গৌরব।',
+        attractions: 'ধরলা সেতু ও নদীতীর, চিলমারী বন্দর, উলিপুর মুন্সীবাড়ি, চান্দামারী মসজিদ ও ভিতরবন্দ জমিদার বাড়ি।'
+      },
+      {
+        id: 'gaibandha', bn: 'গাইবান্ধা', en: 'Gaibandha', div: 'rangpur', upazilas: 7,
+        famous: 'অতুলনীয় সুস্বাদু রসমঞ্জুরী মিষ্টি, ঐতিহ্যবাহী বালাসী ঘাট এবং ব্রহ্মপুত্র-তিস্তা নদীর উর্বর কৃষিভূমির জন্য গাইবান্ধা সারা দেশে পরিচিত। প্রাচীন মাস্তা মসজিদ ও বর্ধনকুঠি জমিদার বাড়ির ইতিহাস এই জেলাকে সমৃদ্ধ করেছে।',
+        attractions: 'ফ্রেন্ডশিপ সেন্টার (আগা খান স্থাপত্য পুরস্কারপ্রাপ্ত), বালাসী ঘাট, বর্ধনকুঠি, ড্রিমল্যান্ড পার্ক ও মাস্তা মসজিদ।'
+      },
+
+      // ময়মনসিংহ বিভাগ (৪টি জেলা)
+      {
+        id: 'mymensingh', bn: 'ময়মনসিংহ', en: 'Mymensingh', div: 'mymensingh', upazilas: 13,
+        famous: 'ব্রহ্মপুত্র নদীতীরবর্তী ঐতিহ্যবাহী শিক্ষা ও সংস্কৃতির কেন্দ্র, দেশের শীর্ষ বাংলাদেশ কৃষি বিশ্ববিদ্যালয় এবং জিআই স্বীকৃত মুক্তাগাছার মণ্ডার জন্য বিশ্বখ্যাত। শিল্পাচার্য জয়নুল আবেদিনের স্মৃতি ও মৈমনসিংহ গীতিকা এই জেলার অমূল্য গর্ব।',
+        attractions: 'শশী লজ, বাংলাদেশ কৃষি বিশ্ববিদ্যালয় ও বোটানিক্যাল গার্ডেন, শিল্পাচার্য জয়নুল আবেদিন সংগ্রহশালা ও মুক্তাগাছা রাজবাড়ি।'
+      },
+      {
+        id: 'netrokona', bn: 'নেত্রকোণা', en: 'Netrokona', div: 'mymensingh', upazilas: 10,
+        famous: 'গারো পাহাড়ের পাদদেশে চিনামাটির নীল-সাদা পাহাড়, অপূর্ব সোমেশ্বরী নদী এবং জিআই স্বীকৃত “বালিশ মিষ্টি”র জন্য নেত্রকোণা সারা দেশে বিখ্যাত। ঐতিহ্যবাহী হাওর, বাউল সংগীত ও গারো-হাজং সংস্কৃতি এই জেলার অনন্য সম্পদ।',
+        attractions: 'বিরিশিরি ও বিজয়পুরের চিনামাটির পাহাড়, সোমেশ্বরী নদী, রানীখং মিশন, উপজাতীয় কালচারাল একাডেমি ও ডিঙ্গাপোতা হাওর।'
+      },
+      {
+        id: 'jamalpur', bn: 'জামালপুর', en: 'Jamalpur', div: 'mymensingh', upazilas: 7,
+        famous: 'বিশ্ববিখ্যাত হাতে সেলাই করা “জামালপুরের নকশিকাঁথা”, কাঁসা-পিতল শিল্প এবং ঐতিহ্যবাহী মেন্দা বা মিল্লি খাবারের জন্য জামালপুর সুপরিচিত। যমুনা ও ব্রহ্মপুত্র বিধৌত এই জেলা দেশের অন্যতম প্রধান পাট ও মরিচ উৎপাদনকারী অঞ্চল।',
+        attractions: 'লাউচাপড়া অবকাশ কেন্দ্র, গান্ধী আশ্রম (মেলান্দহ), দয়াময়ী মন্দির, যমুনা সার কারখানা ও নকশিকাঁথা পল্লী।'
+      },
+      {
+        id: 'sherpur', bn: 'শেরপুর', en: 'Sherpur', div: 'mymensingh', upazilas: 5,
+        famous: 'গারো পাহাড়ের সবুজ বনানী, জিআই স্বীকৃত সুগন্ধি “তুলসীমালা চাল” এবং ঐতিহ্যবাহী ছানার পায়েসের জন্য শেরপুর সারা দেশে খ্যাত। পাহাড়ি ঝরনা, বন্যহাতির বিচরণভূমি ও মনোরম ইকোপার্ক এই জেলাকে প্রকৃতিপ্রেমীদের প্রিয় গন্তব্য করেছে।',
+        attractions: 'গজনী অবকাশ কেন্দ্র, মধুটিলা ইকোপার্ক, নাকুগাঁও স্থলবন্দর, মাইসাহেবা জামে মসজিদ ও ঘাগড়া লস্কর খান মসজিদ।'
+      }
+    ];
+
+    /*__OWNER_EDITS_START__*/
+    const BAKED_OWNER_EDITS = {"districts":{},"upazilas":{}};
+    /*__OWNER_EDITS_END__*/
+
+    const OWNER_STORAGE_KEY = 'bd_map_owner_edits_v2';
+    const OWNER_PIN = '1971';
+
+    function loadMergedEdits() {
+      const merged = {
+        districts: JSON.parse(JSON.stringify(BAKED_OWNER_EDITS.districts || {})),
+        upazilas: JSON.parse(JSON.stringify(BAKED_OWNER_EDITS.upazilas || {}))
+      };
+      try {
+        const saved = localStorage.getItem(OWNER_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.districts) Object.assign(merged.districts, parsed.districts);
+          if (parsed && parsed.upazilas) Object.assign(merged.upazilas, parsed.upazilas);
+        }
+      } catch (e) {}
+      return merged;
+    }
+
+    const OWNER_EDITS = loadMergedEdits();
+    DISTRICTS.forEach(d => {
+      const ov = OWNER_EDITS.districts[d.id];
+      if (ov) {
+        if (typeof ov.famous === 'string') d.famous = ov.famous;
+        if (typeof ov.attractions === 'string') d.attractions = ov.attractions;
+      }
+    });
+
+    const DISTRICT_BY_ID = Object.fromEntries(DISTRICTS.map(d => [d.id, d]));
+
+    const ALIAS_MAP = {
+      'dhaka': 'dhaka',
+      'gazipur': 'gazipur',
+      'narayanganj': 'narayanganj', 'narayangonj': 'narayanganj',
+      'munshiganj': 'munshiganj', 'munsiganj': 'munshiganj', 'munshigonj': 'munshiganj',
+      'manikganj': 'manikganj', 'manikgonj': 'manikganj',
+      'narsingdi': 'narsingdi', 'narshingdi': 'narsingdi',
+      'tangail': 'tangail',
+      'kishoreganj': 'kishoreganj', 'kishorganj': 'kishoreganj', 'kishoregonj': 'kishoreganj',
+      'faridpur': 'faridpur',
+      'gopalganj': 'gopalganj', 'gopalgonj': 'gopalganj',
+      'madaripur': 'madaripur',
+      'shariatpur': 'shariatpur', 'sariatpur': 'shariatpur',
+      'rajbari': 'rajbari',
+      'chattogram': 'chattogram', 'chittagong': 'chattogram', 'chattagram': 'chattogram',
+      'coxsbazar': 'coxsbazar', 'coxbazar': 'coxsbazar',
+      'bandarban': 'bandarban', 'bandarbon': 'bandarban',
+      'rangamati': 'rangamati', 'rangamatiht': 'rangamati',
+      'khagrachhari': 'khagrachhari', 'khagrachari': 'khagrachhari', 'khagrachori': 'khagrachhari',
+      'cumilla': 'cumilla', 'comilla': 'cumilla',
+      'brahmanbaria': 'brahmanbaria', 'brahamanbaria': 'brahmanbaria', 'bbaria': 'brahmanbaria',
+      'chandpur': 'chandpur',
+      'noakhali': 'noakhali',
+      'feni': 'feni',
+      'lakshmipur': 'lakshmipur', 'laxmipur': 'lakshmipur',
+      'rajshahi': 'rajshahi',
+      'bogura': 'bogura', 'bogra': 'bogura',
+      'chapainawabganj': 'chapainawabganj', 'chapainababganj': 'chapainawabganj', 'nawabganj': 'chapainawabganj', 'nababganj': 'chapainawabganj',
+      'naogaon': 'naogaon',
+      'natore': 'natore', 'nator': 'natore',
+      'pabna': 'pabna',
+      'sirajganj': 'sirajganj', 'sirajgonj': 'sirajganj',
+      'joypurhat': 'joypurhat', 'jaipurhat': 'joypurhat',
+      'khulna': 'khulna',
+      'bagerhat': 'bagerhat',
+      'satkhira': 'satkhira', 'sathkhira': 'satkhira',
+      'jashore': 'jashore', 'jessore': 'jashore',
+      'kushtia': 'kushtia', 'kustia': 'kushtia',
+      'jhenaidah': 'jhenaidah', 'jhenaidaha': 'jhenaidah', 'jhenaida': 'jhenaidah',
+      'chuadanga': 'chuadanga',
+      'magura': 'magura',
+      'narail': 'narail', 'norail': 'narail',
+      'meherpur': 'meherpur',
+      'barishal': 'barishal', 'barisal': 'barishal',
+      'patuakhali': 'patuakhali',
+      'bhola': 'bhola',
+      'pirojpur': 'pirojpur',
+      'barguna': 'barguna', 'borguna': 'barguna',
+      'jhalokati': 'jhalokati', 'jhalakati': 'jhalokati', 'jhalokathi': 'jhalokati', 'jhalakathi': 'jhalokati',
+      'sylhet': 'sylhet',
+      'moulvibazar': 'moulvibazar', 'maulvibazar': 'moulvibazar', 'moulovibazar': 'moulvibazar',
+      'sunamganj': 'sunamganj', 'sunamgonj': 'sunamganj',
+      'habiganj': 'habiganj', 'hobiganj': 'habiganj', 'habigonj': 'habiganj',
+      'rangpur': 'rangpur',
+      'dinajpur': 'dinajpur',
+      'panchagarh': 'panchagarh', 'panchagar': 'panchagarh', 'ponchogor': 'panchagarh',
+      'thakurgaon': 'thakurgaon',
+      'nilphamari': 'nilphamari',
+      'lalmonirhat': 'lalmonirhat',
+      'kurigram': 'kurigram',
+      'gaibandha': 'gaibandha', 'gaibanda': 'gaibandha',
+      'mymensingh': 'mymensingh',
+      'netrokona': 'netrokona', 'netrakona': 'netrokona',
+      'jamalpur': 'jamalpur',
+      'sherpur': 'sherpur'
+    };
+
+    const UPAZILA_HIGHLIGHTS = {
+      'savar': 'জাতীয় স্মৃতিসৌধ, জাহাঙ্গীরনগর বিশ্ববিদ্যালয় ও বাংলাদেশের অন্যতম প্রধান শিল্পাঞ্চল হিসেবে সাভার সুপরিচিত।',
+      'dhamrai': 'ঐতিহ্যবাহী কাঁসা-পিতল শিল্প, মৃৎশিল্প ও ঐতিহাসিক রথযাত্রা উৎসবের জন্য ধামরাই সারা দেশে খ্যাত।',
+      'keraniganj': 'বুড়িগঙ্গা নদীর তীরে অবস্থিত কেরানীগঞ্জ দেশের বৃহৎ তৈরি পোশাক বাজার ও দ্রুত বিকাশমান উপশহর হিসেবে পরিচিত।',
+      'dohar': 'পদ্মা নদীর তীরবর্তী দোহার উপজেলা মৈনট ঘাট (মিনি কক্সবাজার) ও ঐতিহ্যবাহী তাঁতশিল্পের জন্য পর্যটকদের প্রিয়।',
+      'nawabganj': 'ইছামতী নদীর কোলে অবস্থিত নবাবগঞ্জ প্রাকৃতিক সৌন্দর্য, ঐতিহাসিক জমিদার বাড়ি ও কৃষি সমৃদ্ধির জন্য পরিচিত।',
+      'sonargaon': 'প্রাচীন বাংলার ঐতিহাসিক রাজধানী পানাম নগর ও লোকশিল্প জাদুঘরের জন্য সোনারগাঁও বিশ্বজুড়ে পরিচিত।',
+      'madhupur': 'ঐতিহ্যবাহী মধুপুর শালবন, লাল মাটির পাহাড় ও সুস্বাদু আনারসের জন্য মধুপুর সারা দেশে বিখ্যাত।',
+      'mithamain': 'দৃষ্টিনন্দন অল-ওয়েদার সড়ক ও বর্ষার বিশাল হাওর সৌন্দর্যের জন্য মিঠামইন পর্যটকদের অন্যতম প্রিয় গন্তব্য।',
+      'itna': 'হাওর অঞ্চলের প্রাণকেন্দ্র ও ইটনা-মিঠামইন-অষ্টগ্রাম সড়কের সৌন্দর্যের জন্য ইটনা সুপরিচিত।',
+      'austagram': 'ঐতিহাসিক কুতুব শাহী মসজিদ, বিখ্যাত পনির ও হাওরের বিস্তীর্ণ জলরাশির জন্য অষ্টগ্রাম খ্যাত।',
+      'nikli': 'ঢাকার কাছের অন্যতম জনপ্রিয় হাওর পর্যটন কেন্দ্র হিসেবে নিকলী ভ্রমণপিপাসুদের কাছে অত্যন্ত প্রিয়।',
+      'tungipara': 'মধুমতী নদীর তীরে অবস্থিত টুঙ্গিপাড়া ঐতিহাসিক স্থাপনা ও শান্ত সবুজ গ্রামীণ পরিবেশের জন্য পরিচিত।',
+      'sitakunda': 'চন্দ্রনাথ পাহাড়, ইকোপার্ক, সহস্রধারা ঝরনা ও গুলিয়াখালী সমুদ্র সৈকতের জন্য সীতাকুণ্ড পর্যটকদের স্বর্গ।',
+      'teknaf': 'নাফ নদী, মেরিন ড্রাইভ ও প্রবাল দ্বীপ সেন্ট মার্টিনের প্রবেশদ্বার হিসেবে টেকনাফ সারা দেশে পরিচিত।',
+      'ramu': 'প্রাচীন বৌদ্ধ বিহার, শান্ত পাহাড়ি পরিবেশ ও ঐতিহাসিক স্থাপত্যের জন্য রামু বিশেষভাবে খ্যাত।',
+      'maheshkhali': 'দেশের একমাত্র পাহাড়ি দ্বীপ মহেশখালী আদিনাথ মন্দির, পান চাষ ও লবণ উৎপাদনের জন্য বিখ্যাত।',
+      'thanchi': 'নাফাখুম, আমিয়াখুম ও রেমাক্রি জলপ্রপাতের অপার সৌন্দর্যের জন্য থানচি দেশের সেরা অ্যাডভেঞ্চার গন্তব্য।',
+      'ruma': 'বগালেক ও কেওক্রাডং পাহাড়ের পাদদেশে অবস্থিত রুমা ট্রেকিং ও প্রকৃতিপ্রেমীদের প্রিয় উপজেলা।',
+      'baghaichhari': 'মেঘের রাজ্য খ্যাত সাজেক ভ্যালি অবস্থিত হওয়ায় বাঘাইছড়ি বাংলাদেশের অন্যতম জনপ্রিয় পর্যটন উপজেলা।',
+      'kaptai': 'মনোরম কাপ্তাই হ্রদ, দেশের একমাত্র জলবিদ্যুৎ কেন্দ্র ও জাতীয় উদ্যানের জন্য কাপ্তাই বিখ্যাত।',
+      'hatiya': 'নিঝুম দ্বীপ জাতীয় উদ্যান ও চিত্রা হরিণের অভয়ারণ্যের জন্য হাতিয়া সারা বাংলাদেশে সুপরিচিত।',
+      'puthia': 'ঐতিহাসিক পুঠিয়া রাজবাড়ি ও প্রাচীন টেরাকোটা মন্দিরসমূহের জন্য পুঠিয়া পর্যটকদের প্রধান আকর্ষণ।',
+      'shibganj': 'ঐতিহাসিক ছোট সোনা মসজিদ ও দেশের সেরা আমের বাগানের জন্য শিবগঞ্জ বিশেষভাবে পরিচিত।',
+      'badalgachhi': 'ইউনেস্কো বিশ্ব ঐতিহ্যবাহী পাহাড়পুর বৌদ্ধ বিহার অবস্থিত হওয়ায় বদলগাছী আন্তর্জাতিকভাবে খ্যাত।',
+      'ishwardi': 'রূপপুর পারমাণবিক বিদ্যুৎকেন্দ্র, হার্ডিঞ্জ ব্রিজ ও রেলওয়ে জংশনের জন্য ঈশ্বরদী দেশের গুরুত্বপূর্ণ উপজেলা।',
+      'shahjadpur': 'রবীন্দ্র কাছারিবাড়ি, ঐতিহ্যবাহী তাঁতশিল্প ও বাঘাবাড়ীর খাঁটি দুধের জন্য শাহজাদপুর বিখ্যাত।',
+      'shyamnagar': 'সুন্দরবনের কলাগাছিয়া ইকোট্যুরিজম ও ঐতিহাসিক যশোরেশ্বরী মন্দিরের জন্য শ্যামনগর সুপরিচিত।',
+      'mongla': 'দেশের দ্বিতীয় বৃহত্তম সমুদ্রবন্দর ও সুন্দরবন ভ্রমণের প্রধান প্রবেশদ্বার হিসেবে মোংলা অত্যন্ত গুরুত্বপূর্ণ।',
+      'mujibnagar': '১৯৭১ সালে বাংলাদেশের প্রথম সরকারের ঐতিহাসিক শপথ গ্রহণের স্থান হিসেবে মুজিবনগর চিরস্মরণীয়।',
+      'kalapara': '“সাগরকন্যা” কুয়াকাটা সমুদ্র সৈকত ও পায়রা সমুদ্রবন্দরের জন্য কলাপাড়া সারা দেশে বিখ্যাত।',
+      'charfasson': 'জ্যাকব টাওয়ার ও চর কুকরি-মুকরি বন্যপ্রাণী অভয়ারণ্যের জন্য চরফ্যাশন পর্যটকদের কাছে জনপ্রিয়।',
+      'manpura': 'মেঘনার বুকে জেগে ওঠা শান্ত, নির্জন ও প্রাকৃতিক সৌন্দর্যমণ্ডিত দ্বীপ উপজেলা হিসেবে মনপুরা অনন্য।',
+      'gowainghat': 'জাফলং, রাতারগুল সোয়াম্প ফরেস্ট ও বিছানাকান্দির অপার সৌন্দর্যের জন্য গোয়াইনঘাট বিশ্বপরিচিত।',
+      'companiganj': 'স্বচ্ছ নীল জলের ভোলাগঞ্জ সাদা পাথরের জন্য কোম্পানীগঞ্জ দেশের শীর্ষ পর্যটন গন্তব্যগুলোর একটি।',
+      'sreemangal': '“চায়ের রাজধানী”, লাউয়াছড়া রেইনফরেস্ট ও সাত রঙের চায়ের জন্য শ্রীমঙ্গল বিশ্বখ্যাত।',
+      'barlekha': 'দেশের অন্যতম বৃহৎ প্রাকৃতিক জলপ্রপাত মাধবকুণ্ড ও হাকালুকি হাওরের জন্য বড়লেখা সুপরিচিত।',
+      'tahirpur': 'টাঙ্গুয়ার হাওর, নীলাদ্রি লেক ও শিমুল বাগানের মনোমুগ্ধকর দৃশ্যের জন্য তাহিরপুর পর্যটকদের প্রিয়।',
+      'tetulia': 'বাংলাদেশের সর্বউত্তরের উপজেলা তেঁতুলিয়া থেকে খালি চোখে কাঞ্চনজঙ্ঘা ও সমতলের চা-বাগান দেখা যায়।',
+      'kaharole': 'টেরাকোটা শিল্পের বিস্ময় ঐতিহাসিক কান্তজিউ মন্দিরের জন্য কাহারোল সারা দেশে খ্যাত।',
+      'saidpur': 'দেশের বৃহত্তম রেলওয়ে কারখানা, চিনি মসজিদ ও বিমানবন্দরের জন্য সৈয়দপুর উত্তরবঙ্গের প্রাণকেন্দ্র।',
+      'muktagachha': 'জিআই স্বীকৃত ঐতিহ্যবাহী মুক্তাগাছার মণ্ডা ও প্রাচীন রাজবাড়ির জন্য মুক্তাগাছা সারা দেশে বিখ্যাত।',
+      'durgapur': 'বিরিশিরি ও বিজয়পুরের নীল-সাদা চিনামাটির পাহাড় এবং সোমেশ্বরী নদীর জন্য দুর্গাপুর পর্যটকদের স্বর্গ।'
+    };
+
+    function normalizeDistrictKey(str) {
+      if (!str) return null;
+      const trimmed = String(str).trim();
+      const bnHit = DISTRICTS.find(d => trimmed === d.bn || trimmed.includes(d.bn));
+      if (bnHit) return bnHit.id;
+      const cleaned = trimmed
+        .toLowerCase()
+        .replace(/\b(district|zila|zilla|hill\s*tracts?|hill|division|bangladesh)\b/g, '')
+        .replace(/[^a-z]/g, '');
+      if (ALIAS_MAP[cleaned]) return ALIAS_MAP[cleaned];
+      for (const [alias, id] of Object.entries(ALIAS_MAP)) {
+        if (cleaned.length >= 4 && (cleaned.includes(alias) || alias.includes(cleaned))) return id;
+      }
+      return null;
+    }
+
+    function resolveDistrictFromFeature(feature) {
+      const p = feature.properties || {};
+      const keys = ['ADM2_EN','adm2_en','shapeName','NAME_2','name_2','DISTNAME','distname','ZILA_NAME','DISTRICT','District','district','name','Name','NAME','bn_name','ADM2_BN'];
+      const vals = [];
+      for (const k of keys) if (typeof p[k] === 'string') vals.push(p[k]);
+      for (const [k, v] of Object.entries(p)) if (typeof v === 'string' && !keys.includes(k)) vals.push(v);
+      for (const raw of vals) {
+        const id = normalizeDistrictKey(raw);
+        if (id) return DISTRICT_BY_ID[id];
+      }
+      return null;
+    }
+
+    function getBestCentroid(feature, pathGen) {
+      const geom = feature.geometry;
+      if (!geom) return [0, 0];
+      if (geom.type === 'MultiPolygon') {
+        let bestArea = -1, bestCenter = pathGen.centroid(feature);
+        for (const coords of geom.coordinates) {
+          const sub = { type: 'Feature', geometry: { type: 'Polygon', coordinates: coords } };
+          const area = pathGen.area(sub);
+          if (area > bestArea) { bestArea = area; bestCenter = pathGen.centroid(sub); }
+        }
+        return bestCenter;
+      }
+      return pathGen.centroid(feature);
+    }
+
+    const state = {
+      selectedDistrictId: 'dhaka',
+      selectedUpazilaKey: null,
+      activeDivision: 'all',
+      showLabels: true,
+      drawerExpanded: false,
+      geojson: null,
+      worldNeighbors: null,
+      upazilasByDistrict: {},
+      upazilasLoaded: false
+    };
+
+    let svgSel = null, mapGroup = null, zoomBehavior = null, currentProjection = null, currentPathGen = null, currentZoomK = 1;
+    let featureByDistrictId = new Map();
+
+    const searchInput = document.getElementById('district-search');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+    const searchSubmitBtn = document.getElementById('search-submit-btn');
+    const suggestionsBox = document.getElementById('search-suggestions');
+    const divisionFiltersEl = document.getElementById('division-filters');
+    const infoDrawer = document.getElementById('info-drawer');
+    const drawerToggleBtn = document.getElementById('drawer-toggle-btn');
+    const mapTooltip = document.getElementById('map-tooltip');
+    const mapLoading = document.getElementById('map-loading');
+    const mapError = document.getElementById('map-error');
+    const mapSvgEl = document.getElementById('bd-map-svg');
+    const toggleLabelsBtn = document.getElementById('toggle-labels-btn');
+    const clearPinFloatingBtn = document.getElementById('clear-pin-floating-btn');
+    const infoUpazilaListEl = document.getElementById('info-upazila-list');
+
+    function showToast(msg) {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast-pop px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs shadow-2xl border border-emerald-200';
+      el.textContent = msg;
+      c.innerHTML = '';
+      c.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 2300);
+    }
+
+    // Mobile Drawer Expand/Collapse (Tap + Swipe)
+    function setDrawerExpanded(expanded) {
+      state.drawerExpanded = expanded;
+      infoDrawer.classList.toggle('drawer-expanded', expanded);
+      infoDrawer.classList.toggle('drawer-peek', !expanded);
+      drawerToggleBtn.textContent = expanded ? 'ছোট করুন ▼' : 'বিস্তারিত ▲';
+    }
+    drawerToggleBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      setDrawerExpanded(!state.drawerExpanded);
+    });
+    document.getElementById('drawer-handle').addEventListener('click', e => {
+      if (window.innerWidth >= 1024 || e.target.closest('button')) return;
+      setDrawerExpanded(!state.drawerExpanded);
+    });
+    let touchStartY = 0;
+    document.getElementById('drawer-handle').addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+    document.getElementById('drawer-handle').addEventListener('touchend', e => {
+      if (window.innerWidth >= 1024) return;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (dy < -25) setDrawerExpanded(true);
+      else if (dy > 25) setDrawerExpanded(false);
+    }, { passive: true });
+
+    // Division Filters
+    function renderDivisionFilters() {
+      const btns = [
+        `<button type="button" data-div="all" class="div-filter-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition ${
+          state.activeDivision === 'all' ? 'bg-white text-slate-950 border-white shadow' : 'bg-slate-900/90 text-slate-300 border-slate-700'
+        }">সব (৬৪)</button>`
+      ];
+      for (const div of Object.values(DIVISIONS)) {
+        const count = DISTRICTS.filter(d => d.div === div.id).length;
+        const active = state.activeDivision === div.id;
+        btns.push(`
+          <button type="button" data-div="${div.id}" class="div-filter-btn shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 ${
+            active ? 'text-slate-950 shadow' : 'bg-slate-900/90 text-slate-200 border-slate-700'
+          }" style="${active ? `background:${div.color};border-color:${div.color};` : ''}">
+            <span class="w-2 h-2 rounded-full" style="background:${active ? '#0f172a' : div.color};"></span>
+            <span>${div.bn} (${toBnNum(count)})</span>
+          </button>
+        `);
+      }
+      divisionFiltersEl.innerHTML = btns.join('');
+      divisionFiltersEl.querySelectorAll('.div-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeDivision = btn.dataset.div;
+          renderDivisionFilters();
+          renderDistrictDirectory();
+          updateMapHighlights();
+        });
+      });
+    }
+
+    function renderDistrictDirectory() {
+      const list = state.activeDivision === 'all' ? DISTRICTS : DISTRICTS.filter(d => d.div === state.activeDivision);
+      const totalU = list.reduce((s, d) => s + d.upazilas, 0);
+      document.getElementById('directory-title').textContent = state.activeDivision === 'all'
+        ? `সকল জেলা (${toBnNum(list.length)}টি)`
+        : `${DIVISIONS[state.activeDivision].bn} বিভাগ (${toBnNum(list.length)}টি জেলা)`;
+      document.getElementById('directory-upazila-total').textContent = `মোট ${toBnNum(totalU)}টি উপজেলা`;
+
+      const box = document.getElementById('district-chips');
+      box.innerHTML = list.map(d => {
+        const div = DIVISIONS[d.div];
+        const sel = d.id === state.selectedDistrictId;
+        return `
+          <button type="button" data-district="${d.id}" class="district-chip px-2.5 py-1 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 ${
+            sel ? 'bg-amber-300/20 text-amber-200 border-amber-300/80 shadow' : 'bg-slate-900/80 text-slate-200 border-slate-700/70 hover:bg-slate-800'
+          }">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${div.color};"></span>
+            <span>${d.bn}</span>
+          </button>
+        `;
+      }).join('');
+      box.querySelectorAll('.district-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          selectDistrict(chip.dataset.district, { focusMap: true });
+          if (window.innerWidth < 1024) setDrawerExpanded(false);
+        });
+      });
+    }
+
+    // Upazila 1-Line Intro + Single Exclusive Pin
+    function getUpazilaEditKey(districtId, u) {
+      return `${districtId}::${String(u.bn || u.en || '').trim()}`;
+    }
+    function getDirectionInDistrict(u, districtId) {
+      const feature = featureByDistrictId.get(districtId);
+      if (!feature || !Number.isFinite(u.lat) || !Number.isFinite(u.lon)) return '';
+      const [cLon, cLat] = d3.geoCentroid(feature);
+      const dLat = u.lat - cLat, dLon = u.lon - cLon;
+      if (Math.hypot(dLat, dLon) < 0.045) return 'মধ্যাঞ্চলে';
+      const ns = dLat > 0.03 ? 'উত্তর' : (dLat < -0.03 ? 'দক্ষিণ' : '');
+      const ew = dLon > 0.03 ? 'পূর্ব' : (dLon < -0.03 ? 'পশ্চিম' : '');
+      return (ns && ew) ? `${ns}-${ew}াংশে` : `${ns || ew}াংশে`;
+    }
+    function getUpazilaOneLiner(u, districtId) {
+      const editKey = getUpazilaEditKey(districtId, u);
+      if (OWNER_EDITS.upazilas[editKey]) return OWNER_EDITS.upazilas[editKey];
+      const d = DISTRICT_BY_ID[districtId], div = DIVISIONS[d.div];
+      const cleanEn = String(u.en || '').toLowerCase().replace(/\b(upazila|sadar|thana)\b/g, '').replace(/[^a-z]/g, '');
+      if (UPAZILA_HIGHLIGHTS[cleanEn]) return UPAZILA_HIGHLIGHTS[cleanEn];
+      if (u.bn.includes('সদর') || String(u.en || '').toLowerCase().includes('sadar')) {
+        return `${u.bn} উপজেলা ${d.bn} জেলার প্রশাসনিক প্রাণকেন্দ্র, যেখানে জেলা সদর ও প্রধান বাণিজ্যকেন্দ্র অবস্থিত।`;
+      }
+      const dir = getDirectionInDistrict(u, districtId);
+      return `${dir ? `${d.bn} জেলার ${dir} অবস্থিত ` : `${d.bn} জেলার `}${u.bn} উপজেলা (${div.bn} বিভাগ) তার উর্বর কৃষি অর্থনীতি, গ্রামীণ ঐতিহ্য ও স্থানীয় সংস্কৃতির জন্য সুপরিচিত।`;
+    }
+
+    function updateSelectedUpazilaBanner(districtId) {
+      const banner = document.getElementById('selected-upazila-banner');
+      const titleEl = document.getElementById('selected-upazila-title');
+      const introEl = document.getElementById('selected-upazila-intro');
+      if (!state.selectedUpazilaKey || !state.selectedUpazilaKey.startsWith(`${districtId}:`)) {
+        banner.classList.add('hidden');
+        clearPinFloatingBtn.classList.add('hidden');
+        return;
+      }
+      const idx = Number(state.selectedUpazilaKey.split(':')[1]);
+      const u = (state.upazilasByDistrict[districtId] || [])[idx];
+      if (!u) { banner.classList.add('hidden'); clearPinFloatingBtn.classList.add('hidden'); return; }
+      titleEl.textContent = `⚠️ ${u.bn} উপজেলা (${u.en})`;
+      introEl.textContent = getUpazilaOneLiner(u, districtId);
+      banner.classList.remove('hidden');
+      clearPinFloatingBtn.classList.remove('hidden');
+    }
+
+    function renderUpazilaChips(districtId) {
+      const upazilas = state.upazilasByDistrict[districtId] || [];
+      if (!state.upazilasLoaded && upazilas.length === 0) {
+        infoUpazilaListEl.innerHTML = `<span class="text-xs text-slate-400">উপজেলার তালিকা লোড হচ্ছে...</span>`;
+        updateSelectedUpazilaBanner(districtId);
+        return;
+      }
+      if (upazilas.length === 0) {
+        infoUpazilaListEl.innerHTML = `<span class="text-xs text-amber-200/80">অনলাইনে যুক্ত হলে প্রতিটি উপজেলার নাম ও অবস্থান দেখা যাবে।</span>`;
+        updateSelectedUpazilaBanner(districtId);
+        return;
+      }
+      infoUpazilaListEl.innerHTML = upazilas.map((u, idx) => {
+        const key = `${districtId}:${idx}`;
+        const active = state.selectedUpazilaKey === key;
+        return `
+          <button type="button" data-ukey="${key}" class="upazila-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${
+            active ? 'bg-rose-500/25 text-rose-100 border-rose-400 shadow' : 'bg-slate-900/90 text-amber-100 border-amber-500/40 hover:bg-amber-500/20'
+          }">
+            <span class="w-2 h-2 rounded-full ${active ? 'bg-rose-400' : 'bg-amber-400'}"></span>
+            <span>${u.bn}</span>
+          </button>
+        `;
+      }).join('');
+      infoUpazilaListEl.querySelectorAll('.upazila-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.ukey;
+          state.selectedUpazilaKey = state.selectedUpazilaKey === key ? null : key;
+          renderUpazilaChips(districtId);
+          renderUpazilaMarkerOnMap();
+          if (state.selectedUpazilaKey) {
+            if (window.innerWidth < 1024) setDrawerExpanded(false);
+            focusDistrictOnMap(districtId);
+          }
+        });
+      });
+      updateSelectedUpazilaBanner(districtId);
+    }
+
+    function renderDistrictCard() {
+      const d = DISTRICT_BY_ID[state.selectedDistrictId] || DISTRICTS[0];
+      const div = DIVISIONS[d.div];
+      const upazilas = state.upazilasByDistrict[d.id] || [];
+      const shownCount = upazilas.length > 0 ? upazilas.length : d.upazilas;
+      document.getElementById('card-accent-bar').style.background = `linear-gradient(90deg, ${div.color}, ${div.glow})`;
+      const b = document.getElementById('info-division-badge');
+      b.textContent = `${div.bn} বিভাগ`;
+      b.style.backgroundColor = `${div.color}26`;
+      b.style.color = div.glow;
+      b.style.borderColor = `${div.color}66`;
+      document.getElementById('info-upazila-badge').textContent = `${toBnNum(shownCount)}টি উপজেলা`;
+      document.getElementById('info-district-bn').textContent = `${d.bn} জেলা`;
+      document.getElementById('info-famous').textContent = d.famous;
+      document.getElementById('info-attractions').textContent = d.attractions;
+      renderUpazilaChips(d.id);
+    }
+
+    function updateMapHighlights() {
+      if (!mapGroup) return;
+      mapGroup.selectAll('path.district-path')
+        .classed('active-glow', d => d._district && d._district.id === state.selectedDistrictId)
+        .classed('dimmed', d => {
+          if (!d._district || state.activeDivision === 'all') return false;
+          return d._district.div !== state.activeDivision && d._district.id !== state.selectedDistrictId;
+        });
+      mapGroup.selectAll('path.district-path.active-glow').raise();
+      mapGroup.selectAll('g.labels-layer').raise();
+      mapGroup.selectAll('g.upazilas-layer').raise();
+      mapGroup.selectAll('text.district-label')
+        .style('display', state.showLabels ? null : 'none')
+        .classed('label-active', d => d._district && d._district.id === state.selectedDistrictId)
+        .classed('label-dimmed', d => {
+          if (!d._district || state.activeDivision === 'all') return false;
+          return d._district.div !== state.activeDivision && d._district.id !== state.selectedDistrictId;
+        });
+      renderUpazilaMarkerOnMap();
+    }
+
+    function renderUpazilaMarkerOnMap() {
+      if (!mapGroup || !currentProjection) return;
+      let layer = mapGroup.select('g.upazilas-layer');
+      if (layer.empty()) layer = mapGroup.append('g').attr('class', 'upazilas-layer');
+      layer.selectAll('*').remove();
+      const distId = state.selectedDistrictId;
+      if (!state.selectedUpazilaKey || !state.selectedUpazilaKey.startsWith(`${distId}:`)) return;
+      const idx = Number(state.selectedUpazilaKey.split(':')[1]);
+      const u = (state.upazilasByDistrict[distId] || [])[idx];
+      if (!u || !Number.isFinite(u.lat) || !Number.isFinite(u.lon)) return;
+      const invScale = 1 / Math.sqrt(Math.max(1, currentZoomK));
+      const [px, py] = currentProjection([u.lon, u.lat]);
+      const pin = layer.append('g').attr('transform', `translate(${px}, ${py})`);
+      pin.append('circle').attr('class', 'upazila-pulse-ring').attr('r', 8.5 * invScale);
+      const s = 7.2 * invScale;
+      pin.append('path')
+        .attr('d', `M 0 ${-s * 1.15} L ${s} ${s * 0.85} L ${-s} ${s * 0.85} Z`)
+        .attr('fill', '#f43f5e').attr('stroke', '#fef08a').attr('stroke-width', 1.4 * invScale).attr('stroke-linejoin', 'round');
+      pin.append('line').attr('x1', 0).attr('y1', -s * 0.45).attr('x2', 0).attr('y2', s * 0.18).attr('stroke', '#ffffff').attr('stroke-width', 1.5 * invScale).attr('stroke-linecap', 'round');
+      pin.append('circle').attr('cy', s * 0.5).attr('r', 1.05 * invScale).attr('fill', '#ffffff');
+      pin.append('text').attr('class', 'upazila-pin-label').attr('y', -11.5 * invScale).attr('font-size', `${Math.max(8, 11 * invScale)}px`).text(`${u.bn} উপজেলা`);
+      layer.raise();
+    }
+
+    function focusDistrictOnMap(districtId) {
+      if (!svgSel || !zoomBehavior || !currentPathGen) return;
+      const feature = featureByDistrictId.get(districtId);
+      if (!feature) return;
+      const wrapper = document.getElementById('map-wrapper');
+      const width = wrapper.clientWidth || 390;
+      const isMobile = window.innerWidth < 1024;
+      const height = (wrapper.clientHeight || 580) - (isMobile ? 120 : 0);
+      const bounds = currentPathGen.bounds(feature);
+      const dx = bounds[1][0] - bounds[0][0], dy = bounds[1][1] - bounds[0][1];
+      const x = (bounds[0][0] + bounds[1][0]) / 2, y = (bounds[0][1] + bounds[1][1]) / 2;
+      const scale = Math.max(1.4, Math.min(3.6, 0.45 / Math.max(dx / width, dy / height)));
+      svgSel.transition().duration(600)
+        .call(zoomBehavior.transform, d3.zoomIdentity.translate(width / 2 - scale * x, height / 2 - scale * y).scale(scale));
+    }
+
+    function selectDistrict(districtId, opts = {}) {
+      if (!DISTRICT_BY_ID[districtId]) return;
+      const guide = document.getElementById('mobile-guide-pill');
+      if (guide) guide.classList.add('hidden');
+      if (state.selectedDistrictId !== districtId) state.selectedUpazilaKey = null;
+      state.selectedDistrictId = districtId;
+      renderDistrictCard();
+      renderDistrictDirectory();
+      updateMapHighlights();
+      if (opts.focusMap) focusDistrictOnMap(districtId);
+      if (opts.announceGlow) {
+        const d = DISTRICT_BY_ID[districtId];
+        showToast(`✨ ${d.bn} জেলা (${DIVISIONS[d.div].bn} বিভাগ)`);
+      }
+    }
+
+    function clearSelectedUpazila() {
+      state.selectedUpazilaKey = null;
+      renderUpazilaChips(state.selectedDistrictId);
+      renderUpazilaMarkerOnMap();
+    }
+    document.getElementById('clear-upazila-btn').addEventListener('click', clearSelectedUpazila);
+    clearPinFloatingBtn.addEventListener('click', clearSelectedUpazila);
+
+    // Search
+    function filterDistricts(q) {
+      const s = q.trim().toLowerCase();
+      if (!s) return [];
+      return DISTRICTS.filter(d => d.bn.toLowerCase().includes(s) || d.en.toLowerCase().includes(s) || d.id.includes(s) || DIVISIONS[d.div].bn.toLowerCase().includes(s)).slice(0, 8);
+    }
+    function renderSuggestions() {
+      const q = searchInput.value.trim();
+      clearSearchBtn.classList.toggle('hidden', q.length === 0);
+      if (!q) { suggestionsBox.classList.add('hidden'); return; }
+      const matches = filterDistricts(q);
+      if (matches.length === 0) {
+        suggestionsBox.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">“${q}” নামে কোনো জেলা পাওয়া যায়নি।</div>`;
+        suggestionsBox.classList.remove('hidden');
+        return;
+      }
+      suggestionsBox.innerHTML = matches.map(d => {
+        const div = DIVISIONS[d.div];
+        return `
+          <button type="button" data-id="${d.id}" class="suggestion-item w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-800/80">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${div.color};"></span>
+              <span class="text-sm font-semibold text-white truncate">${d.bn}</span>
+            </div>
+            <span class="text-[11px] text-slate-300 shrink-0">${div.bn} • ${toBnNum(d.upazilas)} উপজেলা</span>
+          </button>
+        `;
+      }).join('');
+      suggestionsBox.classList.remove('hidden');
+      suggestionsBox.querySelectorAll('.suggestion-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          searchInput.value = DISTRICT_BY_ID[id].bn;
+          suggestionsBox.classList.add('hidden');
+          state.activeDivision = 'all';
+          renderDivisionFilters();
+          selectDistrict(id, { focusMap: true, announceGlow: true });
+        });
+      });
+    }
+    function executeSearch() {
+      const matches = filterDistricts(searchInput.value);
+      if (matches.length > 0) {
+        searchInput.value = matches[0].bn;
+        suggestionsBox.classList.add('hidden');
+        state.activeDivision = 'all';
+        renderDivisionFilters();
+        selectDistrict(matches[0].id, { focusMap: true, announceGlow: true });
+      } else showToast('এই নামে কোনো জেলা পাওয়া যায়নি।');
+    }
+    searchInput.addEventListener('input', renderSuggestions);
+    searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); executeSearch(); } });
+    searchSubmitBtn.addEventListener('click', executeSearch);
+    clearSearchBtn.addEventListener('click', () => { searchInput.value = ''; renderSuggestions(); searchInput.focus(); });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#district-search') && !e.target.closest('#search-suggestions')) suggestionsBox.classList.add('hidden');
+    });
+
+    // Controls
+    document.getElementById('prev-district-btn').addEventListener('click', () => {
+      const i = DISTRICTS.findIndex(d => d.id === state.selectedDistrictId);
+      selectDistrict(DISTRICTS[(i - 1 + DISTRICTS.length) % DISTRICTS.length].id, { focusMap: true });
+    });
+    document.getElementById('next-district-btn').addEventListener('click', () => {
+      const i = DISTRICTS.findIndex(d => d.id === state.selectedDistrictId);
+      selectDistrict(DISTRICTS[(i + 1) % DISTRICTS.length].id, { focusMap: true });
+    });
+    document.getElementById('random-district-btn').addEventListener('click', () => {
+      const others = DISTRICTS.filter(d => d.id !== state.selectedDistrictId);
+      selectDistrict(others[Math.floor(Math.random() * others.length)].id, { focusMap: true, announceGlow: true });
+    });
+    document.getElementById('focus-district-btn').addEventListener('click', () => {
+      if (window.innerWidth < 1024) setDrawerExpanded(false);
+      focusDistrictOnMap(state.selectedDistrictId);
+    });
+    toggleLabelsBtn.addEventListener('click', () => {
+      state.showLabels = !state.showLabels;
+      toggleLabelsBtn.textContent = state.showLabels ? 'নাম ✓' : 'নাম ✕';
+      updateMapHighlights();
+    });
+    document.getElementById('zoom-in-btn').addEventListener('click', () => { if (svgSel && zoomBehavior) svgSel.transition().duration(260).call(zoomBehavior.scaleBy, 1.45); });
+    document.getElementById('zoom-out-btn').addEventListener('click', () => { if (svgSel && zoomBehavior) svgSel.transition().duration(260).call(zoomBehavior.scaleBy, 0.7); });
+    document.getElementById('zoom-reset-btn').addEventListener('click', () => { if (svgSel && zoomBehavior) svgSel.transition().duration(420).call(zoomBehavior.transform, d3.zoomIdentity); });
+
+    // Copy, Share, Install Guide & Feedback Modals
+    function fallbackCopy(text, okMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(okMsg); } catch (e) { showToast('কপি করা যায়নি।'); }
+      ta.remove();
+    }
+    document.getElementById('copy-info-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      const d = DISTRICT_BY_ID[state.selectedDistrictId], div = DIVISIONS[d.div];
+      const uList = (state.upazilasByDistrict[d.id] || []).map(u => u.bn).join(', ');
+      const uLine = uList ? `\nউপজেলাসমূহ (${toBnNum((state.upazilasByDistrict[d.id] || []).length)}টি): ${uList}` : `\nউপজেলা: ${toBnNum(d.upazilas)}টি`;
+      const text = `${d.bn} জেলা (${div.bn} বিভাগ)${uLine}\nকী কারণে বিখ্যাত: ${d.famous}\nদর্শনীয় স্থান: ${d.attractions}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast(`“${d.bn}” জেলার তথ্য কপি হয়েছে!`)).catch(() => fallbackCopy(text, 'কপি হয়েছে!'));
+      else fallbackCopy(text, 'কপি হয়েছে!');
+    });
+
+    document.getElementById('share-app-btn').addEventListener('click', () => {
+      const d = DISTRICT_BY_ID[state.selectedDistrictId], div = DIVISIONS[d.div];
+      const txt = `বাংলাদেশের ৬৪ জেলার ইন্টারেক্টিভ মানচিত্র দেখুন!\n${d.bn} জেলা (${div.bn} বিভাগ) — ${d.famous}`;
+      const payload = { title: 'বাংলাদেশের ৬৪ জেলার ইন্টারেক্টিভ মানচিত্র', text: txt, url: window.location.href.startsWith('http') ? window.location.href : undefined };
+      if (navigator.share) navigator.share(payload).catch(() => {});
+      else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(payload.url ? `${txt}\n${payload.url}` : txt).then(() => showToast('শেয়ার বার্তা কপি হয়েছে!'));
+      else fallbackCopy(txt, 'শেয়ার বার্তা কপি হয়েছে!');
+    });
+
+    let deferredInstallPrompt = null;
+    const installModal = document.getElementById('install-modal');
+    const nativeInstallBtn = document.getElementById('native-install-trigger-btn');
+
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (nativeInstallBtn) nativeInstallBtn.classList.remove('hidden');
+    });
+
+    async function triggerHomeScreenInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        try { await deferredInstallPrompt.userChoice; } catch (e) {}
+        deferredInstallPrompt = null;
+        if (nativeInstallBtn) nativeInstallBtn.classList.add('hidden');
+        installModal.classList.add('hidden');
+      } else {
+        installModal.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('install-guide-btn').addEventListener('click', triggerHomeScreenInstall);
+    if (nativeInstallBtn) nativeInstallBtn.addEventListener('click', triggerHomeScreenInstall);
+    document.getElementById('install-close-btn').addEventListener('click', () => installModal.classList.add('hidden'));
+    document.getElementById('install-ok-btn').addEventListener('click', () => installModal.classList.add('hidden'));
+    installModal.addEventListener('click', e => { if (e.target === installModal) installModal.classList.add('hidden'); });
+
+    const feedbackModal = document.getElementById('feedback-modal');
+    document.getElementById('feedback-open-btn').addEventListener('click', () => {
+      const d = DISTRICT_BY_ID[state.selectedDistrictId];
+      const f = document.getElementById('feedback-district');
+      if (d && !f.value) f.value = `${d.bn} জেলা`;
+      feedbackModal.classList.remove('hidden');
+    });
+    document.getElementById('feedback-close-btn').addEventListener('click', () => feedbackModal.classList.add('hidden'));
+    feedbackModal.addEventListener('click', e => { if (e.target === feedbackModal) feedbackModal.classList.add('hidden'); });
+    function buildFeedbackMessage() {
+      const name = document.getElementById('feedback-name').value.trim() || 'একজন বন্ধু';
+      const topic = document.getElementById('feedback-district').value.trim() || 'বাংলাদেশের মানচিত্র';
+      const msg = document.getElementById('feedback-text').value.trim();
+      if (!msg) { showToast('অনুগ্রহ করে আপনার পরামর্শটি লিখুন।'); return null; }
+      return `বাংলাদেশ ইন্টারেক্টিভ ম্যাপ সম্পর্কে পরামর্শ:\nনাম: ${name}\nবিষয়/জেলা: ${topic}\nপরামর্শ: ${msg}`;
+    }
+    document.getElementById('feedback-send-btn').addEventListener('click', () => {
+      const m = buildFeedbackMessage(); if (!m) return;
+      if (navigator.share) navigator.share({ title: 'ম্যাপ সম্পর্কে পরামর্শ', text: m }).catch(() => {});
+      else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m).then(() => showToast('পরামর্শ কপি হয়েছে!'));
+      else fallbackCopy(m, 'পরামর্শ কপি হয়েছে!');
+      feedbackModal.classList.add('hidden');
+    });
+    document.getElementById('feedback-whatsapp-btn').addEventListener('click', () => {
+      const m = buildFeedbackMessage(); if (!m) return;
+      window.open(`https://wa.me/?text=${encodeURIComponent(m)}`, '_blank', 'noopener');
+      feedbackModal.classList.add('hidden');
+    });
+
+    // Export Clean Self-Contained Static HTML (Used both by Owner Export & Download Button)
+    function exportCleanHtmlFile() {
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      const prevAdmin = isOwnerAdmin;
+      isOwnerAdmin = false;
+      applyAdminEditableState();
+      try {
+        const clone = document.documentElement.cloneNode(true);
+        const svgInClone = clone.querySelector('#bd-map-svg');
+        if (svgInClone) { svgInClone.innerHTML = ''; svgInClone.classList.add('hidden'); }
+        const loadInClone = clone.querySelector('#map-loading');
+        if (loadInClone) loadInClone.classList.remove('hidden');
+        const toastInClone = clone.querySelector('#toast-container');
+        if (toastInClone) toastInClone.innerHTML = '';
+        let serialized = '<!DOCTYPE html>\n' + clone.outerHTML;
+        const safeJson = JSON.stringify(OWNER_EDITS).replace(/<\//g, '<\\/');
+        serialized = serialized.replace(
+          /\/\*__OWNER_EDITS_START__\*\/[\s\S]*?\/\*__OWNER_EDITS_END__\*\//,
+          `/*__OWNER_EDITS_START__*/\n    const BAKED_OWNER_EDITS = ${safeJson};\n    /*__OWNER_EDITS_END__*/`
+        );
+        const blob = new Blob([serialized], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'index.html';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast('✓ সম্পূর্ণ ফাইল (index.html) ডাউনলোড হয়েছে!');
+      } catch (e) { showToast('ডাউনলোড করা যায়নি।'); }
+      finally { isOwnerAdmin = prevAdmin; applyAdminEditableState(); }
+    }
+
+
+    // Owner-Only Secret Auto-Save Edit Mode
+    let isOwnerAdmin = false;
+    const ownerAdminBar = document.getElementById('owner-admin-bar');
+    const ownerPinModal = document.getElementById('owner-pin-modal');
+    const ownerPinInput = document.getElementById('owner-pin-input');
+    const ownerPinError = document.getElementById('owner-pin-error');
+    const editableFamousEl = document.getElementById('info-famous');
+    const editableAttractionsEl = document.getElementById('info-attractions');
+    const editableUpazilaIntroEl = document.getElementById('selected-upazila-intro');
+
+    function persistOwnerEdits() { try { localStorage.setItem(OWNER_STORAGE_KEY, JSON.stringify(OWNER_EDITS)); } catch (e) {} }
+    function applyAdminEditableState() {
+      [editableFamousEl, editableAttractionsEl, editableUpazilaIntroEl].forEach(el => {
+        if (!el) return;
+        el.contentEditable = isOwnerAdmin ? 'true' : 'false';
+        el.classList.toggle('editable-active', isOwnerAdmin);
+        el.setAttribute('spellcheck', 'false');
+      });
+      ownerAdminBar.classList.toggle('hidden', !isOwnerAdmin);
+    }
+    function bindAutoSaveOnBlur(el, onSave) {
+      el.addEventListener('blur', () => {
+        if (!isOwnerAdmin) return;
+        const val = el.textContent.trim();
+        if (!val) return;
+        if (onSave(val)) { persistOwnerEdits(); showToast('✓ অটো-সেভ হয়েছে!'); }
+      });
+    }
+    bindAutoSaveOnBlur(editableFamousEl, val => {
+      const d = DISTRICT_BY_ID[state.selectedDistrictId];
+      if (!d || d.famous === val) return false;
+      d.famous = val;
+      if (!OWNER_EDITS.districts[d.id]) OWNER_EDITS.districts[d.id] = {};
+      OWNER_EDITS.districts[d.id].famous = val;
+      return true;
+    });
+    bindAutoSaveOnBlur(editableAttractionsEl, val => {
+      const d = DISTRICT_BY_ID[state.selectedDistrictId];
+      if (!d || d.attractions === val) return false;
+      d.attractions = val;
+      if (!OWNER_EDITS.districts[d.id]) OWNER_EDITS.districts[d.id] = {};
+      OWNER_EDITS.districts[d.id].attractions = val;
+      return true;
+    });
+    bindAutoSaveOnBlur(editableUpazilaIntroEl, val => {
+      const distId = state.selectedDistrictId;
+      if (!state.selectedUpazilaKey || !state.selectedUpazilaKey.startsWith(`${distId}:`)) return false;
+      const idx = Number(state.selectedUpazilaKey.split(':')[1]);
+      const u = (state.upazilasByDistrict[distId] || [])[idx];
+      if (!u) return false;
+      const key = getUpazilaEditKey(distId, u);
+      if (OWNER_EDITS.upazilas[key] === val) return false;
+      OWNER_EDITS.upazilas[key] = val;
+      return true;
+    });
+    let tapCount = 0, tapTimer = null;
+    function openOwnerPinPrompt() {
+      if (isOwnerAdmin) return;
+      ownerPinInput.value = ''; ownerPinError.classList.add('hidden'); ownerPinModal.classList.remove('hidden');
+      setTimeout(() => ownerPinInput.focus(), 60);
+    }
+    document.getElementById('owner-secret-trigger').addEventListener('click', () => {
+      tapCount += 1; clearTimeout(tapTimer);
+      if (tapCount >= 5) { tapCount = 0; openOwnerPinPrompt(); }
+      else tapTimer = setTimeout(() => { tapCount = 0; }, 1600);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'E' || e.key === 'e')) { e.preventDefault(); openOwnerPinPrompt(); }
+    });
+    function tryUnlockOwner() {
+      if (ownerPinInput.value.trim() === OWNER_PIN) {
+        ownerPinModal.classList.add('hidden'); isOwnerAdmin = true; applyAdminEditableState();
+        if (window.innerWidth < 1024) setDrawerExpanded(true);
+        showToast('✓ অ্যাডমিন এডিট মোড চালু! টেক্সট এডিট করে বাইরে ক্লিক করুন।');
+      } else ownerPinError.classList.remove('hidden');
+    }
+    document.getElementById('owner-pin-submit').addEventListener('click', tryUnlockOwner);
+    ownerPinInput.addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlockOwner(); });
+    document.getElementById('owner-pin-cancel').addEventListener('click', () => ownerPinModal.classList.add('hidden'));
+    document.getElementById('exit-admin-btn').addEventListener('click', () => { isOwnerAdmin = false; applyAdminEditableState(); showToast('অ্যাডমিন মোড লক করা হয়েছে।'); });
+    document.getElementById('export-static-btn').addEventListener('click', exportCleanHtmlFile);
+
+    // Real International Borders + Clean Medium-Large Bangladesh Framing
+    const NEIGHBOR_ISO_IDS = new Set(['356', '104', '524', '064', '64', '156']);
+    const INTERNATIONAL_LABELS = [
+      { text: 'ভারত (পশ্চিমবঙ্গ)', lon: 87.85, lat: 23.45, cls: 'neighbor-label', size: 9 },
+      { text: 'ভারত (মেঘালয় ও আসাম)', lon: 91.25, lat: 25.68, cls: 'neighbor-label', size: 8.5 },
+      { text: 'ভারত (ত্রিপুরা)', lon: 91.72, lat: 23.75, cls: 'neighbor-label', size: 8 },
+      { text: 'মিয়ানমার', lon: 92.85, lat: 21.35, cls: 'neighbor-label', size: 9.2 },
+      { text: 'নেপাল', lon: 87.65, lat: 26.62, cls: 'neighbor-label', size: 8.4 },
+      { text: 'ভুটান', lon: 90.15, lat: 26.78, cls: 'neighbor-label', size: 8.3 },
+      { text: 'বঙ্গোপসাগর', lon: 90.15, lat: 20.82, cls: 'sea-label', size: 10.2 }
+    ];
+
+    function renderInternationalBackground() {
+      if (!mapGroup || !currentProjection || !currentPathGen) return;
+      const bgLayer = mapGroup.select('g.international-bg-layer');
+      if (bgLayer.empty()) return;
+      bgLayer.selectAll('*').remove();
+      if (state.worldNeighbors && state.worldNeighbors.features) {
+        bgLayer.selectAll('path.neighbor-country')
+          .data(state.worldNeighbors.features).join('path')
+          .attr('class', 'neighbor-country').attr('d', currentPathGen);
+      }
+      bgLayer.selectAll('text.intl-label')
+        .data(INTERNATIONAL_LABELS).join('text')
+        .attr('class', d => `intl-label ${d.cls}`)
+        .attr('x', d => currentProjection([d.lon, d.lat])[0])
+        .attr('y', d => currentProjection([d.lon, d.lat])[1])
+        .attr('font-size', d => `${d.size}px`)
+        .text(d => d.text);
+    }
+
+    function drawMap(geojson) {
+      const wrapper = document.getElementById('map-wrapper');
+      const width = wrapper.clientWidth || 390;
+      const height = wrapper.clientHeight || 560;
+      const isMobile = window.innerWidth < 1024;
+      // On mobile, reserve bottom 122px for peek card so Bangladesh fills the upper 78% BIG & CLEAR!
+      const usableBottom = isMobile ? Math.max(260, height - 122) : height - 16;
+      const padX = isMobile ? 12 : 18;
+      const padTop = isMobile ? 24 : 18;
+
+      svgSel = d3.select('#bd-map-svg').attr('viewBox', `0 0 ${width} ${height}`).classed('hidden', false);
+      svgSel.selectAll('*').remove();
+
+      const defs = svgSel.append('defs');
+      const g1 = defs.append('filter').attr('id', 'neon-glow').attr('x', '-40%').attr('y', '-40%').attr('width', '180%').attr('height', '180%');
+      g1.append('feGaussianBlur').attr('stdDeviation', '4').attr('result', 'b1');
+      const m1 = g1.append('feMerge'); m1.append('feMergeNode').attr('in', 'b1'); m1.append('feMergeNode').attr('in', 'SourceGraphic');
+      const g2 = defs.append('filter').attr('id', 'neon-glow-strong').attr('x', '-50%').attr('y', '-50%').attr('width', '200%').attr('height', '200%');
+      g2.append('feGaussianBlur').attr('stdDeviation', '7.5').attr('result', 'b2');
+      const m2 = g2.append('feMerge'); m2.append('feMergeNode').attr('in', 'b2'); m2.append('feMergeNode').attr('in', 'SourceGraphic');
+
+      featureByDistrictId.clear();
+      geojson.features.forEach(f => {
+        const dist = resolveDistrictFromFeature(f);
+        f._district = dist;
+        if (dist) featureByDistrictId.set(dist.id, f);
+      });
+
+      currentProjection = d3.geoMercator().fitExtent([[padX, padTop], [width - padX, usableBottom]], geojson);
+      currentPathGen = d3.geoPath().projection(currentProjection);
+
+      mapGroup = svgSel.append('g').attr('class', 'map-root');
+      mapGroup.append('g').attr('class', 'international-bg-layer');
+      renderInternationalBackground();
+
+      const pathsLayer = mapGroup.append('g').attr('class', 'paths-layer');
+      pathsLayer.selectAll('path')
+        .data(geojson.features).join('path')
+        .attr('class', 'district-path')
+        .attr('d', currentPathGen)
+        .attr('fill', d => d._district ? DIVISIONS[d._district.div].color : '#475569')
+        .attr('fill-opacity', 0.86)
+        .on('mouseenter', function (event, d) {
+          if (!d._district || window.innerWidth < 1024) return;
+          const div = DIVISIONS[d._district.div];
+          mapTooltip.innerHTML = `<div class="font-bold text-white">${d._district.bn} জেলা</div><div class="text-slate-300 mt-0.5">${div.bn} বিভাগ • ${toBnNum(d._district.upazilas)}টি উপজেলা</div>`;
+          mapTooltip.classList.remove('hidden');
+        })
+        .on('mousemove', function (event) {
+          if (window.innerWidth < 1024) return;
+          const rect = wrapper.getBoundingClientRect();
+          mapTooltip.style.left = `${Math.min(rect.width - 170, Math.max(12, event.clientX - rect.left + 14))}px`;
+          mapTooltip.style.top = `${Math.min(rect.height - 64, Math.max(12, event.clientY - rect.top - 12))}px`;
+        })
+        .on('mouseleave', () => mapTooltip.classList.add('hidden'))
+        .on('click', (event, d) => { if (d._district) selectDistrict(d._district.id, { focusMap: false }); });
+
+      const labelsLayer = mapGroup.append('g').attr('class', 'labels-layer');
+      labelsLayer.selectAll('text')
+        .data(geojson.features.filter(f => f._district)).join('text')
+        .attr('class', 'district-label')
+        .attr('transform', d => {
+          const [cx, cy] = getBestCentroid(d, currentPathGen);
+          return `translate(${cx}, ${cy})`;
+        })
+        .attr('data-base-size', d => {
+          const area = currentPathGen.area(d);
+          const sf = isMobile ? 0.92 : 1;
+          if (area > 2200) return (8.4 * sf).toFixed(2);
+          if (area > 1000) return (7.3 * sf).toFixed(2);
+          if (area > 450) return (6.3 * sf).toFixed(2);
+          if (area > 200) return (5.4 * sf).toFixed(2);
+          return (4.8 * sf).toFixed(2);
+        })
+        .attr('font-size', function () { return `${this.getAttribute('data-base-size')}px`; })
+        .text(d => d._district.bn);
+
+      mapGroup.append('g').attr('class', 'upazilas-layer');
+
+      zoomBehavior = d3.zoom()
+        .scaleExtent([0.9, 8])
+        .translateExtent([[-width * 0.35, -height * 0.35], [width * 1.35, height * 1.35]])
+        .on('zoom', event => {
+          mapGroup.attr('transform', event.transform);
+          currentZoomK = event.transform.k;
+          labelsLayer.selectAll('text.district-label')
+            .attr('font-size', function () {
+              const base = parseFloat(this.getAttribute('data-base-size')) || 6.4;
+              return `${(base / Math.pow(Math.max(1, currentZoomK), 0.42)).toFixed(2)}px`;
+            })
+            .style('stroke-width', `${1.7 / Math.sqrt(Math.max(1, currentZoomK))}px`);
+          renderUpazilaMarkerOnMap();
+        });
+      svgSel.call(zoomBehavior);
+      updateMapHighlights();
+    }
+
+    // Network Loaders (Multi-mirror CORS-safe)
+    async function fetchWithTimeout(url, ms = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const resp = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: controller.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const text = await resp.text();
+        if (!text || text.startsWith('version https://git-lfs')) throw new Error('LFS pointer');
+        return JSON.parse(text);
+      } finally { clearTimeout(timer); }
+    }
+
+    async function loadBangladeshMap() {
+      mapLoading.classList.remove('hidden'); mapError.classList.add('hidden'); mapError.classList.remove('flex'); mapSvgEl.classList.add('hidden');
+      const sources = [
+        'https://cdn.jsdelivr.net/gh/nuhil/bangladesh-geocode@master/geojson/districts.geojson',
+        'https://raw.githubusercontent.com/nuhil/bangladesh-geocode/master/geojson/districts.geojson',
+        'https://cdn.jsdelivr.net/gh/alammahbub/bangladesh-geocode-complete@master/geojson/districts.geojson',
+        'https://cdn.jsdelivr.net/gh/ARCED-Foundation/BD-district_boundary_selected@main/districts.geojson',
+        'https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/BGD/ADM2/geoBoundaries-BGD-ADM2_simplified.geojson'
+      ];
+      for (const url of sources) {
+        try {
+          const data = await fetchWithTimeout(url, 12000);
+          if (data && Array.isArray(data.features) && data.features.length >= 60) {
+            state.geojson = data; mapLoading.classList.add('hidden'); drawMap(data); return;
+          }
+        } catch (e) {}
+      }
+      mapLoading.classList.add('hidden'); mapError.classList.remove('hidden'); mapError.classList.add('flex');
+    }
+
+    async function loadInternationalNeighbors() {
+      if (typeof topojson === 'undefined') return;
+      for (const url of ['https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json', 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json']) {
+        try {
+          const topo = await fetchWithTimeout(url, 12000);
+          if (topo && topo.objects && topo.objects.countries) {
+            const fc = topojson.feature(topo, topo.objects.countries);
+            fc.features = fc.features.filter(f => NEIGHBOR_ISO_IDS.has(String(f.id)));
+            state.worldNeighbors = fc; renderInternationalBackground(); return;
+          }
+        } catch (e) {}
+      }
+    }
+
+    function unwrapJsonRows(raw) {
+      if (Array.isArray(raw)) { const t = raw.find(x => x && x.type === 'table' && Array.isArray(x.data)); return t ? t.data : raw; }
+      if (raw && Array.isArray(raw.data)) return raw.data;
+      if (raw && Array.isArray(raw.upazilas)) return raw.upazilas;
+      if (raw && Array.isArray(raw.districts)) return raw.districts;
+      return [];
+    }
+    function extractUpazilaFields(u) {
+      const nObj = (u && typeof u.name === 'object' && u.name !== null) ? u.name : null;
+      const bn = u.bn_name || u.name_bn || u.local_name || u.native_name || (nObj && (nObj.bn || nObj.local || nObj.native)) || (typeof u.name === 'string' ? u.name : '') || '';
+      const en = u.en_name || u.name_en || (nObj && (nObj.en || nObj.english)) || (typeof u.name === 'string' ? u.name : '') || bn;
+      const latR = u.lat ?? u.latitude ?? (u.geo && u.geo.lat);
+      const lonR = u.lon ?? u.lng ?? u.long ?? u.longitude ?? (u.geo && (u.geo.lon ?? u.geo.lng));
+      return { bn: String(bn).trim(), en: String(en).trim(), lat: latR !== undefined && latR !== null && latR !== '' ? parseFloat(latR) : NaN, lon: lonR !== undefined && lonR !== null && lonR !== '' ? parseFloat(lonR) : NaN };
+    }
+    async function loadUpazilaData() {
+      const mirrors = [
+        { d: 'https://cdn.jsdelivr.net/gh/open-admin-data/bangladesh-administrative-divisions@main/data/all-district.json', u: 'https://cdn.jsdelivr.net/gh/open-admin-data/bangladesh-administrative-divisions@main/data/all-upazila.json' },
+        { d: 'https://raw.githubusercontent.com/open-admin-data/bangladesh-administrative-divisions/main/data/all-district.json', u: 'https://raw.githubusercontent.com/open-admin-data/bangladesh-administrative-divisions/main/data/all-upazila.json' },
+        { d: 'https://cdn.jsdelivr.net/gh/nuhil/bangladesh-geocode@master/districts/districts.json', u: 'https://cdn.jsdelivr.net/gh/nuhil/bangladesh-geocode@master/upazilas/upazilas.json' },
+        { d: 'https://raw.githubusercontent.com/nuhil/bangladesh-geocode/master/districts/districts.json', u: 'https://raw.githubusercontent.com/nuhil/bangladesh-geocode/master/upazilas/upazilas.json' }
+      ];
+      for (const m of mirrors) {
+        try {
+          const [dr, ur] = await Promise.all([fetchWithTimeout(m.d, 12000), fetchWithTimeout(m.u, 12000)]);
+          const dRows = unwrapJsonRows(dr), uRows = unwrapJsonRows(ur);
+          if (dRows.length < 60 || uRows.length < 400) continue;
+          const idMap = {};
+          for (const d of dRows) {
+            const nObj = (d && typeof d.name === 'object' && d.name !== null) ? d.name : null;
+            const dName = d.en_name || d.name_en || (nObj && nObj.en) || (typeof d.name === 'string' ? d.name : '') || d.bn_name || '';
+            const ourId = normalizeDistrictKey(dName) || normalizeDistrictKey(d.bn_name || d.name_bn || (nObj && nObj.bn));
+            if (ourId && d.id !== undefined) idMap[String(d.id)] = ourId;
+          }
+          const grouped = {};
+          for (const u of uRows) {
+            let did = null;
+            const pid = u.district_id ?? u.parent_id ?? u.districtId;
+            if (pid !== undefined && idMap[String(pid)]) did = idMap[String(pid)];
+            else if (Array.isArray(u.ancestors)) {
+              for (const anc of u.ancestors) {
+                const aid = typeof anc === 'object' ? anc.id : anc;
+                if (aid !== undefined && idMap[String(aid)]) { did = idMap[String(aid)]; break; }
+              }
+            }
+            if (!did) continue;
+            const info = extractUpazilaFields(u);
+            if (!info.bn) continue;
+            if (!grouped[did]) grouped[did] = [];
+            grouped[did].push(info);
+          }
+          if (Object.keys(grouped).length >= 60) {
+            state.upazilasByDistrict = grouped; state.upazilasLoaded = true; renderDistrictCard(); renderUpazilaMarkerOnMap(); return;
+          }
+        } catch (e) {}
+      }
+      state.upazilasLoaded = true; renderUpazilaChips(state.selectedDistrictId);
+    }
+
+    document.getElementById('retry-map-btn').addEventListener('click', loadBangladeshMap);
+    let rTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(rTimer);
+      rTimer = setTimeout(() => { if (state.geojson) drawMap(state.geojson); }, 200);
+    });
+
+    renderDivisionFilters();
+    renderDistrictDirectory();
+    renderDistrictCard();
+    loadInternationalNeighbors();
+    loadBangladeshMap();
+    loadUpazilaData();
+  </script>
+</body>
+</html>
