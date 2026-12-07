@@ -356,11 +356,11 @@
         <!-- Upazila Chips (Single-Select Pin on Map) -->
         <div class="p-3.5 rounded-xl bg-amber-950/35 border border-amber-500/35">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-xs font-semibold text-amber-300">⚠️ উপজেলাসমূহ (একটিতে ক্লিক করুন)</span>
+            <span class="text-xs font-semibold text-amber-300">📍 উপজেলাসমূহ (একটিতে ক্লিক করুন)</span>
             <button id="focus-district-btn" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/40">জেলায় জুম</button>
           </div>
           <p class="text-[11px] text-amber-100/75 mb-2">
-            নির্দিষ্ট উপজেলায় ক্লিক করলে শুধু ওই উপজেলার লাল চিহ্ন মানচিত্রে দেখাবে ও এক লাইনে পরিচিতি উঠবে:
+            নির্দিষ্ট উপজেলায় ক্লিক করলে শুধু ওই উপজেলার অবস্থান বিন্দু মানচিত্রে দেখাবে ও এক লাইনে পরিচিতি উঠবে:
           </p>
           <div id="info-upazila-list" class="flex flex-wrap gap-1.5">
             <span class="text-xs text-slate-400">উপজেলার তালিকা লোড হচ্ছে...</span>
@@ -386,7 +386,7 @@
     </aside>
   </main>
 
-  <!-- Simple One-Tap Chrome Install and creat shortcut Modal (Zero Confusing File Downloads) -->
+  <!-- Simple One-Tap Chrome Add to Home Screen Modal (Zero Confusing File Downloads) -->
   <div id="install-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="glass-panel w-full max-w-sm rounded-2xl p-5 border border-emerald-400/40 shadow-2xl">
       <div class="flex items-center justify-between mb-2">
@@ -398,7 +398,7 @@
       </p>
       <div class="text-xs text-slate-100 space-y-2 bg-slate-900/85 p-3.5 rounded-xl border border-slate-700/70">
         <div>১. Chrome-এর ওপরের ডান কোণের <strong>⋮</strong> মেনুতে ট্যাপ করুন।</div>
-        <div>২. <strong>“Install and creat shortcut”</strong> চেপে <strong>Add</strong> করুন।</div>
+        <div>২. <strong>“Add to Home screen”</strong> বা <strong>“Install and create shortcut”</strong> চেপে <strong>Add</strong> করুন।</div>
       </div>
       <p class="text-[11px] text-emerald-300 mt-2.5">
         ✨ একবার রাখলেই প্রতিবার এক ট্যাপে সম্পূর্ণ ফুল-স্ক্রিন আরামদায়ক ভিউতে খুলবে।
@@ -1144,17 +1144,91 @@
       const ew = dLon > 0.03 ? 'পূর্ব' : (dLon < -0.03 ? 'পশ্চিম' : '');
       return (ns && ew) ? `${ns}-${ew}াংশে` : `${ns || ew}াংশে`;
     }
-    function getUpazilaOneLiner(u, districtId) {
+    let CUSTOM_UPAZILA_INFO = {"bogura::আদমদীঘি": "ঐতিহাসিক সান্তাহার রেলওয়ে জংশন, সাইলো শস্যভাণ্ডার ও রথবাড়ির ঐতিহ্যের জন্য আদমদীঘি উত্তরবঙ্গে বিশেষ পরিচিত।", "bogura::শিবগঞ্জ": "বাংলার প্রাচীনতম রাজধানী পুণ্ড্রনগর বা মহাস্থানগড়, ভাসু বিহার ও গোকুল মেধের (বেহুলার বাসরঘর) পুণ্যভূমি এই শিবগঞ্জ।", "bogura::শেরপুর": "সুলতানি ও মুঘল আমলের ঐতিহাসিক খেরুয়া মসজিদ, ভবানীপুর মন্দির এবং সুস্বাদু দইয়ের আদি ঐতিহ্যের জন্য শেরপুর বিখ্যাত।", "bogura::বগুড়া সদর": "জিআই স্বীকৃত অমৃতসম বগুড়ার দই, ঐতিহাসিক নবাববাড়ি প্যালেস ও উত্তরবঙ্গের প্রধান বাণিজ্যকেন্দ্র হিসেবে বগুড়া সদর পরিচিত।", "bogura::সারিয়াকান্দি": "যমুনা ও বাঙালি নদীর বিস্তীর্ণ চরাঞ্চল, প্রেম যমুনার ঘাট এবং প্রচুর মরিচ ও ভুট্টা উৎপাদনের জন্য সারিয়াকান্দি পরিচিত।", "bogura::ধুনট": "বাঙালি নদীবিধৌত উর্বর ভূমি, ঐতিহ্যবাহী গ্রামীণ মেলা ও উচ্চমানের মরিচ-পাট চাষের জন্য ধুনট উপজেলা সুপরিচিত।", "bogura::কাহালু": "উত্তরবঙ্গের অন্যতম বৃহৎ ধান-চাল ও চাতাল শিল্পকেন্দ্র এবং ঐতিহ্যবাহী কৃষিপণ্য বাণিজ্যের জন্য কাহালু পরিচিত।", "bogura::দুপচাঁচিয়া": "প্রসিদ্ধ ধাপহাট, আলু ও ধান উৎপাদন এবং উত্তরবঙ্গের ব্যস্ততম গ্রামীণ বাণিজ্যিক কেন্দ্র হিসেবে দুপচাঁচিয়া খ্যাত।", "bogura::গাবতলী": "ইছামতী ও বাঙালি নদীর তীরবর্তী উর্বর কৃষিভূমি, ঐতিহাসিক বাগবাড়ি এবং সবজি উৎপাদনের জন্য গাবতলী পরিচিত।", "bogura::নন্দীগ্রাম": "বরেন্দ্র ভূমির বিশাল ধানভাণ্ডার ও শান্ত-সবুজ গ্রামীণ কৃষি অর্থনীতির জন্য নন্দীগ্রাম উপজেলা বগুড়ায় পরিচিত।", "bogura::শাজাহানপুর": "বগুড়া সেনানিবাস, মহাসড়ক সংযোগ ও দ্রুত বিকাশমান শিক্ষা-কৃষি অঞ্চল হিসেবে শাজাহানপুর গুরুত্বপূর্ণ।", "bogura::সোনাতলা": "বাঙালি ও যমুনা নদীর কোলে গড়ে ওঠা উর্বর চরাঞ্চল, ধান-পাট চাষ ও ঐতিহ্যবাহী নৌপথের জন্য সোনাতলা পরিচিত।", "dhaka::সাভার": "জাতীয় স্মৃতিসৌধ, জাহাঙ্গীরনগর বিশ্ববিদ্যালয় ও দেশের অন্যতম প্রধান রপ্তানিমুখী শিল্পাঞ্চল হিসেবে সাভার সুপরিচিত।", "dhaka::ধামরাই": "ঐতিহ্যবাহী কাঁসা-পিতল শিল্প, মৃৎশিল্প ও শতাব্দীপ্রাচীন রথযাত্রা উৎসবের জন্য ধামরাই সারা দেশে খ্যাত।", "dhaka::কেরানীগঞ্জ": "বুড়িগঙ্গা নদীর তীরে অবস্থিত কেরানীগঞ্জ দেশের বৃহৎ তৈরি পোশাকের পাইকারি বাজার ও দ্রুত বিকাশমান উপশহর।", "dhaka::দোহার": "পদ্মাতীরের মৈনট ঘাট (মিনি কক্সবাজার), ঐতিহ্যবাহী তাঁতশিল্প ও প্রবাসী-সমৃদ্ধ অর্থনীতির জন্য দোহার পরিচিত।", "dhaka::নবাবগঞ্জ": "ইছামতী নদীর সৌন্দর্য, প্রাচীন কলাকোপা-বান্দুরা জমিদার বাড়ি ও ঐতিহাসিক গির্জার জন্য নবাবগঞ্জ খ্যাত।", "chapainawabganj::শিবগঞ্জ": "সুলতানি আমলের ঐতিহাসিক ছোট সোনা মসজিদ, তাহখানা ও দেশের সেরা আমবাগানের জন্য চাঁপাইনবাবগঞ্জের শিবগঞ্জ বিখ্যাত।", "naogaon::বদলগাছী": "ইউনেস্কো বিশ্ব ঐতিহ্যবাহী পাহাড়পুর বৌদ্ধ বিহার (সোমপুর মহাবিহার) অবস্থিত হওয়ায় বদলগাছী বিশ্বজুড়ে পরিচিত।", "naogaon::মান্দা": "ঐতিহাসিক কুসুম্বা শাহী মসজিদ (৫ টাকার নোটে মুদ্রিত) ও আত্রাই নদীর তীরবর্তী ঐতিহ্যের জন্য মান্দা বিখ্যাত।", "rajshahi::পুঠিয়া": "ঐতিহাসিক পুঠিয়া রাজবাড়ি, বড় আহ্নিক ও গোবিন্দ মন্দিরের টেরাকোটা স্থাপত্যের জন্য পুঠিয়া পর্যটকদের প্রধান আকর্ষণ।", "rajshahi::বাঘা": "১৫২৩ সালে নির্মিত ঐতিহাসিক বাঘা শাহী মসজিদ ও সুস্বাদু ফজলি আমের জন্য বাঘা উপজেলা সারা দেশে পরিচিত।", "pabna::ঈশ্বরদী": "রূপপুর পারমাণবিক বিদ্যুৎকেন্দ্র, ঐতিহাসিক হার্ডিঞ্জ ব্রিজ ও দেশের বৃহৎ রেলওয়ে জংশনের জন্য ঈশ্বরদী বিখ্যাত।", "sirajganj::শাহজাদপুর": "রবীন্দ্র কাছারিবাড়ি, ঐতিহ্যবাহী তাঁতবস্ত্র এবং বাঘাবাড়ীর খাঁটি দুধ ও ঘিয়ের জন্য শাহজাদপুর সুপরিচিত।", "natore::সিংড়া": "বিশাল জলরাশির চলনবিল, পাখির অভয়ারণ্য ও ঐতিহ্যবাহী মৎস্য সম্পদের জন্য সিংড়া উপজেলা খ্যাত।", "chattogram::সীতাকুণ্ড": "চন্দ্রনাথ পাহাড়, ইকোপার্ক, সহস্রধারা ঝরনা ও গুলিয়াখালী সমুদ্র সৈকতের অপার সৌন্দর্যের জন্য সীতাকুণ্ড বিখ্যাত।", "chattogram::মিরসরাই": "মহামায়া লেক, খৈয়াছড়া ঝরনা ও দেশের বৃহত্তম অর্থনৈতিক অঞ্চলের জন্য মিরসরাই দ্রুত পরিচিতি পেয়েছে।", "coxsbazar::টেকনাফ": "নাফ নদী, মেরিন ড্রাইভ এবং বাংলাদেশের একমাত্র প্রবাল দ্বীপ সেন্ট মার্টিনের প্রবেশদ্বার হিসেবে টেকনাফ পরিচিত।", "coxsbazar::মহেশখালী": "বাংলাদেশের একমাত্র পাহাড়ি দ্বীপ মহেশখালী আদিনাথ মন্দির, মিষ্টি পান ও লবণ উৎপাদনের জন্য বিখ্যাত।", "coxsbazar::রামু": "প্রাচীন বৌদ্ধ বিহার, শান্ত পাহাড়ি প্রকৃতি ও রাবার বাগানের জন্য রামু উপজেলা পর্যটকদের প্রিয়।", "bandarban::থানচি": "নাফাখুম, আমিয়াখুম ও রেমাক্রি জলপ্রপাতের বন্য সৌন্দর্যের জন্য থানচি দেশের সেরা অ্যাডভেঞ্চার গন্তব্য।", "bandarban::রুমা": "বগালেক ও কেওক্রাডং পাহাড়ের পাদদেশে অবস্থিত রুমা ট্রেকিং ও মেঘ-পাহাড়প্রেমীদের প্রিয় উপজেলা।", "rangamati::বাঘাইছড়ি": "মেঘের রাজ্য খ্যাত অপূর্ব সাজেক ভ্যালি অবস্থিত হওয়ায় বাঘাইছড়ি বাংলাদেশের অন্যতম শীর্ষ পর্যটন উপজেলা।", "rangamati::কাপ্তাই": "মনোমুগ্ধকর কাপ্তাই হ্রদ, দেশের একমাত্র জলবিদ্যুৎ কেন্দ্র ও কাপ্তাই জাতীয় উদ্যানের জন্য বিখ্যাত।", "noakhali::হাতিয়া": "নিঝুম দ্বীপ জাতীয় উদ্যান, চিত্রা হরিণের অভয়ারণ্য ও মেঘনার মোহনার প্রাকৃতিক সৌন্দর্যের জন্য হাতিয়া বিখ্যাত।", "cumilla::মুরাদনগর": "কবি কাজী নজরুল ইসলামের স্মৃতিবিজড়িত দৌলতপুর ও গোমতী নদীতীরের সমৃদ্ধ সংস্কৃতির জন্য মুরাদনগর পরিচিত।", "sylhet::গোয়াইনঘাট": "জাফলং, রাতারগুল সোয়াম্প ফরেস্ট ও বিছানাকান্দির অপার সৌন্দর্যের জন্য গোয়াইনঘাট পর্যটকদের স্বর্গ।", "sylhet::কোম্পানীগঞ্জ": "স্বচ্ছ নীল জলের ভোলাগঞ্জ সাদা পাথর ও ধলাই নদীর সৌন্দর্যের জন্য কোম্পানীগঞ্জ সারা দেশে বিখ্যাত।", "moulvibazar::শ্রীমঙ্গল": "“বাংলাদেশের চায়ের রাজধানী”, লাউয়াছড়া রেইনফরেস্ট ও সাত রঙের চায়ের জন্য শ্রীমঙ্গল বিশ্বপরিচিত।", "moulvibazar::বড়লেখা": "দেশের অন্যতম বৃহৎ প্রাকৃতিক জলপ্রপাত মাধবকুণ্ড ও হাকালুকি হাওরের জন্য বড়লেখা সুপরিচিত।", "sunamganj::তাহিরপুর": "টাঙ্গুয়ার হাওর, নীলাদ্রি লেক, শিমুল বাগান ও জাদুকাটা নদীর সৌন্দর্যের জন্য তাহিরপুর পর্যটকদের প্রিয়।", "khulna::কয়রা": "বিশ্বের বৃহত্তম ম্যানগ্রোভ বন সুন্দরবনের কোলঘেঁষা প্রকৃতি, মধু সংগ্রহ ও বাগদা চিংড়ির জন্য কয়রা পরিচিত।", "bagerhat::মোংলা": "বাংলাদেশের দ্বিতীয় বৃহত্তম সমুদ্রবন্দর ও সুন্দরবন ভ্রমণের প্রধান প্রবেশদ্বার হিসেবে মোংলা অত্যন্ত গুরুত্বপূর্ণ।", "satkhira::শ্যামনগর": "সুন্দরবনের কলাগাছিয়া ইকোট্যুরিজম কেন্দ্র ও প্রাচীন যশোরেশ্বরী কালী মন্দিরের জন্য শ্যামনগর বিখ্যাত।", "jashore::শার্শা": "দেশের বৃহত্তম বেনাপোল স্থলবন্দর ও আন্তর্জাতিক বাণিজ্য গেটওয়ে হিসেবে শার্শা উপজেলা বিশেষ গুরুত্বপূর্ণ।", "jashore::ঝিকরগাছা": "“বাংলাদেশের ফুলের রাজধানী” খ্যাত গদখালীর বিস্তীর্ণ ফুলের বাগানের জন্য ঝিকরগাছা সারা দেশে বিখ্যাত।", "meherpur::মুজিবনগর": "১৯৭১ সালের ১৭ এপ্রিল বাংলাদেশের প্রথম সরকারের ঐতিহাসিক শপথ গ্রহণের পুণ্যভূমি হিসেবে মুজিবনগর চিরস্মরণীয়।", "barishal::বানারীপাড়া": "সন্ধ্যা নদীর কোলে ভাসমান পেয়ারা ও ধানের ঐতিহ্যবাহী হাট এবং নদীকেন্দ্রিক সৌন্দর্যের জন্য বানারীপাড়া পরিচিত।", "patuakhali::কলাপাড়া": "“সাগরকন্যা” কুয়াকাটা সমুদ্র সৈকত (সূর্যোদয়-সূর্যাস্তের বেলাভূমি) ও পায়রা সমুদ্রবন্দরের জন্য কলাপাড়া বিখ্যাত।", "bhola::চরফ্যাশন": "দক্ষিণ এশিয়ার অন্যতম উঁচু জ্যাকব টাওয়ার ও চর কুকরি-মুকরি বন্যপ্রাণী অভয়ারণ্যের জন্য চরফ্যাশন খ্যাত।", "bhola::মনপুরা": "মেঘনার বুকে জেগে ওঠা শান্ত, নির্জন ও সূর্যাস্তের অপূর্ব দৃশ্যমণ্ডিত দ্বীপ উপজেলা হিসেবে মনপুরা অনন্য।", "pirojpur::নেছারাবাদ": "আটঘর কুড়িয়ানার বিখ্যাত ভাসমান পেয়ারা বাজার ও ঐতিহ্যবাহী নৌকা তৈরির শিল্পের জন্য নেছারাবাদ (স্বরূপকাঠি) খ্যাত।", "rangpur::পীরগঞ্জ": "ঐতিহাসিক লালদীঘির নয় গম্বুজ মসজিদ, খালাশপীর কয়লাখনি ও সমৃদ্ধ কৃষির জন্য পীরগঞ্জ পরিচিত।", "dinajpur::কাহারোল": "টেরাকোটা শিল্পের অমূল্য বিস্ময় ঐতিহাসিক কান্তজিউ মন্দিরের জন্য কাহারোল সারা বাংলাদেশে খ্যাত।", "panchagarh::তেঁতুলিয়া": "বাংলাদেশের সর্বউত্তরের উপজেলা তেঁতুলিয়া থেকে খালি চোখে হিমালয়ের কাঞ্চনজঙ্ঘা ও সমতলের চা-বাগান দেখা যায়।", "nilphamari::সৈয়দপুর": "দেশের বৃহত্তম রেলওয়ে কারখানা, অপূর্ব চিনি মসজিদ ও উত্তরাঞ্চলের বিমানবন্দরের জন্য সৈয়দপুর বিখ্যাত।", "lalmonirhat::পাটগ্রাম": "ঐতিহাসিক তিন বিঘা করিডোর (দহগ্রাম-আঙ্গরপোতা) ও বুড়িমারী স্থলবন্দরের জন্য পাটগ্রাম সুপরিচিত।", "mymensingh::মুক্তাগাছা": "জিআই স্বীকৃত অতুলনীয় মুক্তাগাছার মণ্ডা ও ঐতিহাসিক মুক্তাগাছা রাজবাড়ির জন্য সারা দেশে বিখ্যাত।", "mymensingh::ত্রিশাল": "জাতীয় কবি কাজী নজরুল ইসলামের শৈশবস্মৃতি ও কবি নজরুল বিশ্ববিদ্যালয়ের জন্য ত্রিশাল উপজেলা বিশেষভাবে পরিচিত।", "netrokona::দুর্গাপুর": "বিরিশিরি ও বিজয়পুরের নীল-সাদা চিনামাটির পাহাড় এবং সোমেশ্বরী নদীর সৌন্দর্যের জন্য দুর্গাপুর বিখ্যাত।", "kishoreganj::মিঠামইন": "দৃষ্টিনন্দন অল-ওয়েদার সড়ক ও বর্ষার বিশাল হাওর সৌন্দর্যের জন্য মিঠামইন পর্যটকদের অন্যতম প্রিয় গন্তব্য।", "kishoreganj::ইটনা": "হাওর অঞ্চলের প্রাণকেন্দ্র ও ইটনা-মিঠামইন-অষ্টগ্রাম সড়কের সৌন্দর্যের জন্য ইটনা সুপরিচিত।", "kishoreganj::অষ্টগ্রাম": "ঐতিহাসিক কুতুব শাহী মসজিদ, বিখ্যাত পনির ও বিশাল হাওরের জলরাশির জন্য অষ্টগ্রাম খ্যাত।", "kishoreganj::নিকলী": "ঢাকার কাছের অন্যতম জনপ্রিয় হাওর ভ্রমণকেন্দ্র ও নৌকাভ্রমণের জন্য নিকলী পর্যটকদের কাছে অত্যন্ত প্রিয়।", "narayanganj::সোনারগাঁও": "প্রাচীন বাংলার ঐতিহাসিক রাজধানী পানাম নগর ও লোকশিল্প জাদুঘরের জন্য সোনারগাঁও বিশ্বজুড়ে পরিচিত।", "tangail::মধুপুর": "ঐতিহ্যবাহী মধুপুর শালবন জাতীয় উদ্যান, লাল মাটির পাহাড় ও রসালো আনারসের জন্য মধুপুর সারা দেশে বিখ্যাত।", "gopalganj::টুঙ্গিপাড়া": "মধুমতী নদীর তীরবর্তী শান্ত সবুজ প্রকৃতি ও ঐতিহাসিক স্থাপনার জন্য টুঙ্গিপাড়া পরিচিত।"};
+    const WIKI_UPAZILA_CACHE = {};
+
+    async function loadCustomUpazilaInfoJson() {
+      try {
+        const resp = await fetch('./upazila_info.json', { cache: 'no-cache' });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && typeof data === 'object') {
+            Object.assign(CUSTOM_UPAZILA_INFO, data);
+            if (state.selectedUpazilaKey) updateSelectedUpazilaBanner(state.selectedDistrictId);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function trimToConciseBangla(rawText) {
+      if (!rawText) return '';
+      let clean = String(rawText)
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const parts = clean.split('।').map(s => s.trim()).filter(Boolean);
+      if (parts.length === 0) return clean.slice(0, 180);
+      let out = parts[0] + '।';
+      if (parts.length > 1 && (out.length + parts[1].length) <= 195) {
+        out = `${out} ${parts[1]}।`;
+      }
+      return out;
+    }
+
+    async function fetchBanglaWikiSummary(u, districtId) {
+      const cacheKey = getUpazilaEditKey(districtId, u);
+      if (WIKI_UPAZILA_CACHE[cacheKey]) return WIKI_UPAZILA_CACHE[cacheKey];
+
+      const d = DISTRICT_BY_ID[districtId];
+      const baseBn = String(u.bn || '').replace(/\s*উপজেলা\s*$/g, '').trim();
+      if (!baseBn) return null;
+
+      const candidateTitles = [
+        `${baseBn}_উপজেলা,_${d.bn}`,
+        `${baseBn}_উপজেলা`,
+        `${baseBn}_(${d.bn})`
+      ];
+
+      for (const title of candidateTitles) {
+        try {
+          const url = `https://bn.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+          const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+          if (!resp.ok) continue;
+          const data = await resp.json();
+          if (!data || data.type === 'disambiguation' || !data.extract) continue;
+          const extract = String(data.extract);
+          // Avoid picking a same-named upazila from a different district when generic title is queried
+          if (title === `${baseBn}_উপজেলা` && !extract.includes(d.bn) && extract.includes('জেলা')) {
+            continue;
+          }
+          const concise = trimToConciseBangla(extract);
+          if (concise.length > 20) {
+            WIKI_UPAZILA_CACHE[cacheKey] = concise;
+            return concise;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function getStaticUpazilaIntro(u, districtId) {
       const editKey = getUpazilaEditKey(districtId, u);
       if (OWNER_EDITS.upazilas[editKey]) return OWNER_EDITS.upazilas[editKey];
+      if (CUSTOM_UPAZILA_INFO[editKey]) return CUSTOM_UPAZILA_INFO[editKey];
+      const baseBn = String(u.bn || '').replace(/\s*উপজেলা\s*$/g, '').trim();
+      if (CUSTOM_UPAZILA_INFO[`${districtId}::${baseBn}`]) return CUSTOM_UPAZILA_INFO[`${districtId}::${baseBn}`];
+      if (WIKI_UPAZILA_CACHE[editKey]) return WIKI_UPAZILA_CACHE[editKey];
+      return null;
+    }
+
+    function getFallbackUpazilaIntro(u, districtId) {
       const d = DISTRICT_BY_ID[districtId], div = DIVISIONS[d.div];
       const cleanEn = String(u.en || '').toLowerCase().replace(/\b(upazila|sadar|thana)\b/g, '').replace(/[^a-z]/g, '');
-      if (UPAZILA_HIGHLIGHTS[cleanEn]) return UPAZILA_HIGHLIGHTS[cleanEn];
-      if (u.bn.includes('সদর') || String(u.en || '').toLowerCase().includes('sadar')) {
-        return `${u.bn} উপজেলা ${d.bn} জেলার প্রশাসনিক প্রাণকেন্দ্র, যেখানে জেলা সদর ও প্রধান বাণিজ্যকেন্দ্র অবস্থিত।`;
-      }
+      // Only use English highlight fallback when it doesn't collide across districts (e.g. Shibganj handled in upazila_info.json)
+      if (UPAZILA_HIGHLIGHTS[cleanEn] && cleanEn !== 'shibganj') return UPAZILA_HIGHLIGHTS[cleanEn];
       const dir = getDirectionInDistrict(u, districtId);
-      return `${dir ? `${d.bn} জেলার ${dir} অবস্থিত ` : `${d.bn} জেলার `}${u.bn} উপজেলা (${div.bn} বিভাগ) তার উর্বর কৃষি অর্থনীতি, গ্রামীণ ঐতিহ্য ও স্থানীয় সংস্কৃতির জন্য সুপরিচিত।`;
+      return `${dir ? `${d.bn} জেলার ${dir} অবস্থিত ` : `${d.bn} জেলার `}${u.bn} উপজেলা (${div.bn} বিভাগ)।`;
     }
 
     function updateSelectedUpazilaBanner(districtId) {
@@ -1169,10 +1243,23 @@
       const idx = Number(state.selectedUpazilaKey.split(':')[1]);
       const u = (state.upazilasByDistrict[districtId] || [])[idx];
       if (!u) { banner.classList.add('hidden'); clearPinFloatingBtn.classList.add('hidden'); return; }
-      titleEl.textContent = `⚠️ ${u.bn} উপজেলা (${u.en})`;
-      introEl.textContent = getUpazilaOneLiner(u, districtId);
+
+      const activeKeyAtCall = state.selectedUpazilaKey;
+      titleEl.textContent = `📍 ${u.bn} উপজেলা (${u.en})`;
       banner.classList.remove('hidden');
       clearPinFloatingBtn.classList.remove('hidden');
+
+      const known = getStaticUpazilaIntro(u, districtId);
+      if (known) {
+        introEl.textContent = known;
+        return;
+      }
+
+      introEl.textContent = 'এই উপজেলার সংক্ষিপ্ত পরিচিতি লোড হচ্ছে...';
+      fetchBanglaWikiSummary(u, districtId).then(wikiText => {
+        if (state.selectedUpazilaKey !== activeKeyAtCall) return;
+        introEl.textContent = wikiText || getFallbackUpazilaIntro(u, districtId);
+      });
     }
 
     function renderUpazilaChips(districtId) {
@@ -1266,14 +1353,24 @@
       const invScale = 1 / Math.sqrt(Math.max(1, currentZoomK));
       const [px, py] = currentProjection([u.lon, u.lat]);
       const pin = layer.append('g').attr('transform', `translate(${px}, ${py})`);
-      pin.append('circle').attr('class', 'upazila-pulse-ring').attr('r', 8.5 * invScale);
-      const s = 7.2 * invScale;
-      pin.append('path')
-        .attr('d', `M 0 ${-s * 1.15} L ${s} ${s * 0.85} L ${-s} ${s * 0.85} Z`)
-        .attr('fill', '#f43f5e').attr('stroke', '#fef08a').attr('stroke-width', 1.4 * invScale).attr('stroke-linejoin', 'round');
-      pin.append('line').attr('x1', 0).attr('y1', -s * 0.45).attr('x2', 0).attr('y2', s * 0.18).attr('stroke', '#ffffff').attr('stroke-width', 1.5 * invScale).attr('stroke-linecap', 'round');
-      pin.append('circle').attr('cy', s * 0.5).attr('r', 1.05 * invScale).attr('fill', '#ffffff');
-      pin.append('text').attr('class', 'upazila-pin-label').attr('y', -11.5 * invScale).attr('font-size', `${Math.max(8, 11 * invScale)}px`).text(`${u.bn} উপজেলা`);
+      // Soft glowing ripple ring
+      pin.append('circle')
+        .attr('class', 'upazila-pulse-ring')
+        .attr('r', 6.2 * invScale);
+      // Clean minimal location dot (bright center with crisp white border)
+      pin.append('circle')
+        .attr('r', 4.6 * invScale)
+        .attr('fill', '#f43f5e')
+        .attr('stroke', '#ffffff')
+        .attr('stroke-width', 1.6 * invScale);
+      pin.append('circle')
+        .attr('r', 1.6 * invScale)
+        .attr('fill', '#fef08a');
+      pin.append('text')
+        .attr('class', 'upazila-pin-label')
+        .attr('y', -9.5 * invScale)
+        .attr('font-size', `${Math.max(8, 10.5 * invScale)}px`)
+        .text(`${u.bn} উপজেলা`);
       layer.raise();
     }
 
@@ -1843,6 +1940,7 @@
     renderDivisionFilters();
     renderDistrictDirectory();
     renderDistrictCard();
+    loadCustomUpazilaInfoJson();
     loadInternationalNeighbors();
     loadBangladeshMap();
     loadUpazilaData();
