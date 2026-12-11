@@ -1,0 +1,20 @@
+{
+  "name": "বাংলাদেশের ৬৪ জেলার ইন্টারেক্টিভ মানচিত্র",
+  "short_name": "৬৪ জেলা মানচিত্র",
+  "description": "বাংলাদেশের ৬৪ জেলা, ৪৯৫ উপজেলা, দর্শনীয় স্থান, ঢাকা ও লোকাল ভাড়া এবং অফলাইন ভ্রমণ গাইড।",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#06101f",
+  "theme_color": "#059669",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
